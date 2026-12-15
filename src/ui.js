@@ -41,3 +41,23 @@ export function units(jobs) {
   return out;
 }
 
+
+// Each group gets its own colour so grouped jobs stand out on every screen.
+const GROUP_COLOURS = ['#c98b2b', '#2f7a8c', '#8c4a9e', '#b4503a', '#3f7a45', '#4a5fb0', '#9c7a1e', '#a0436b'];
+export function groupColour(name) {
+  let n = 0; for (const c of name || '') n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return GROUP_COLOURS[n % GROUP_COLOURS.length];
+}
+export const numBadge = (n) => h('span.num', String(n));
+// Recently used group names (this device), newest first, for one-tap picking.
+export function recentGroups(extra = []) {
+  const saved = JSON.parse(localStorage.getItem('groups') || '[]');
+  return [...new Set([...saved, ...extra].filter(Boolean))].slice(0, 15);
+}
+export function rememberGroup(g) {
+  if (!g) return;
+  const saved = JSON.parse(localStorage.getItem('groups') || '[]').filter((x) => x !== g);
+  localStorage.setItem('groups', JSON.stringify([g, ...saved].slice(0, 15)));
+}
+// Snapshot docs -> plain objects; pending server timestamps read as "now" so the screen updates instantly.
+export const docsOf = (s) => s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));

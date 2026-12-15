@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, disableNetwork, enableNetwork } from 'firebase/firestore';
 import { db, configured, signIn, logOut, onUser, emulator, useGoogleButton, renderGoogleButton } from './fb.js';
 import { h, mount, toast } from './ui.js';
 import { ownerView } from './owner.js';
@@ -7,6 +7,14 @@ import { workerView } from './worker.js';
 let cleanup = [];
 const reset = () => { cleanup.forEach((f) => f()); cleanup = []; document.body.classList.remove('test-mode'); };
 window.addEventListener('error', (e) => toast(e.message));
+// Phones pause pages in the background and the live connection can go stale. When the app comes back
+// into view after a while, force a fresh connection so lists catch up straight away.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 15_000) { try { await disableNetwork(db); await enableNetwork(db); } catch {} }
+});
+window.addEventListener('online', () => enableNetwork(db).catch(() => {}));
 window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
 
 function screen(title, ...body) {

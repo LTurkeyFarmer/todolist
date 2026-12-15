@@ -6,8 +6,10 @@ const URL = 'http://localhost:5173/?emu';
 const errs = [];
 const ok = (cond, msg) => { if (!cond) throw new Error('CHECK FAILED: ' + msg); console.log('✓', msg); };
 async function swipe(page, loc, dir) {
-  await loc.waitFor(); await page.waitForTimeout(400); // let layout settle after cards appear/disappear
-  const b = await loc.boundingBox(); const y = b.y + 18;
+  let b;
+  for (let i = 0; i < 5 && !b; i++) { // live updates re-draw cards; retry if we grabbed one mid-redraw
+    try { await loc.waitFor(); await page.waitForTimeout(400); await loc.scrollIntoViewIfNeeded({ timeout: 2000 }); b = await loc.boundingBox(); } catch {}
+  } const y = b.y + 18;
   const x0 = b.x + b.width * (dir > 0 ? 0.2 : 0.7);
   await page.mouse.move(x0, y); await page.mouse.down();
   for (let i = 1; i <= 10; i++) await page.mouse.move(x0 + dir * b.width * 0.07 * i, y);
@@ -41,7 +43,11 @@ async function swipe(page, loc, dir) {
     await boss.getByRole('button', { name: 'Add job' }).click(); await boss.waitForSelector(`.card >> text=${t}`);
   };
   await add('Fix the gate', 'Top field', true);
-  await add('Check water troughs', 'Top field');
+  // Group remembered as a one-tap chip
+  await boss.fill('form.add textarea', 'Check water troughs'); await boss.fill('form.add input', '');
+  await boss.locator('button.gchip', { hasText: 'Top field' }).click();
+  ok(await boss.inputValue('form.add input') === 'Top field', 'Previous group offered as a one-tap chip');
+  await boss.getByRole('button', { name: 'Add job' }).click(); await boss.waitForSelector('.card >> text=Check water troughs');
   await add('Feed the turkeys', '');
   await add('Secret: sell the old tractor', '');
   await boss.screenshot({ path: `${OUT}/1-boss-all-jobs.png` });
@@ -56,7 +62,7 @@ async function swipe(page, loc, dir) {
 
   // Order: Feed first, group second -> move Feed down
   await boss.locator('.card', { hasText: 'Feed the turkeys' }).getByRole('button', { name: 'Move down' }).click();
-  await boss.waitForFunction(() => document.querySelector('.list .card .text')?.textContent.includes('Top field'));
+  await boss.waitForFunction(() => document.querySelector('.list .card')?.textContent.includes('Top field'));
   ok(true, 'Reordered: Top field group moved first');
   await boss.screenshot({ path: `${OUT}/2-boss-provisional.png` });
   await boss.getByRole('button', { name: /Send 3 jobs to Neil/ }).click();
@@ -66,18 +72,39 @@ async function swipe(page, loc, dir) {
   ok(body.indexOf('Top field') < body.indexOf('Feed the turkeys'), 'Neil sees jobs in the boss\'s order');
   ok(!body.includes('Secret'), 'Neil never sees the Task List');
   ok(await neil.locator('.group-card').count() === 1, 'Group shown as one card');
+  ok((await neil.locator('.num').allTextContents()).join(',') === '1,2', 'Neil\'s jobs are numbered 1, 2');
+  // Reorder after sending -> Neil's phone follows
+  await boss.locator('.card', { hasText: 'Feed the turkeys' }).getByRole('button', { name: 'Move up' }).click();
+  await neil.waitForFunction(() => { const t = document.body.textContent; return t.indexOf('Feed the turkeys') < t.indexOf('Top field'); });
+  ok(true, 'Reordering a sent list updates Neil\'s phone live');
   await neil.getByRole('button', { name: /Listen/ }).first().click(); await neil.waitForTimeout(800);
   ok((await neil.textContent('button.voice.playing').catch(() => '')).includes('Stop'), 'Voice note plays for Neil');
   await neil.screenshot({ path: `${OUT}/3-neil-today.png` });
 
+  // Simulate a slow farm signal: Start must still flip to Done straight away (one tap).
+  await neil.context().setOffline(true);
   await neil.locator('.item', { hasText: 'Fix the gate' }).getByRole('button', { name: /Start/ }).click();
+  await neil.locator('.item', { hasText: 'Fix the gate' }).getByRole('button', { name: /Done/ }).waitFor({ timeout: 1500 });
+  ok(true, 'One tap on Start flips to Done instantly, even offline');
+  await neil.context().setOffline(false);
   await boss.waitForSelector('text=Started'); ok(true, 'Boss sees Neil has started a job');
+  await boss.getByRole('button', { name: 'Done', exact: true }).click();
   await neil.locator('.item', { hasText: 'Fix the gate' }).getByRole('button', { name: /Done/ }).click();
   await neil.waitForSelector('text=1 of 2 done'); ok(true, 'Ticking one job in group shows 1 of 2 done');
+  await boss.waitForSelector('.card.done >> text=Fix the gate', { timeout: 5000 }); ok(true, 'Boss\'s Done page updates live');
+  await boss.getByRole('button', { name: /Neil's day/ }).click();
   await neil.locator('.item', { hasText: 'troughs' }).getByRole('button', { name: /Start/ }).click();
   await neil.locator('.item', { hasText: 'troughs' }).getByRole('button', { name: /Done/ }).click();
   await neil.waitForSelector('.group-card', { state: 'detached' }); ok(true, 'Group card disappears when all done');
-  await swipe(neil, neil.locator('.card', { hasText: 'Feed the turkeys' }), +1);
+  // Not finished -> boss sees it -> Resume
+  const feed = () => neil.locator('.card', { hasText: 'Feed the turkeys' });
+  await feed().getByRole('button', { name: /Start/ }).click();
+  await feed().getByRole('button', { name: /Not finished/ }).click();
+  await feed().getByRole('button', { name: /Resume/ }).waitFor();
+  await boss.waitForSelector('text=Not finished ·'); ok(true, 'Not finished: Neil gets Resume, boss sees "Not finished"');
+  await feed().getByRole('button', { name: /Resume/ }).click();
+  await feed().getByRole('button', { name: /Done/ }).waitFor(); ok(true, 'Resume puts the job back in progress');
+  await swipe(neil, feed(), +1);
   await neil.waitForSelector('text=Done today (3)'); ok(true, 'Neil swipes single job done');
   await neil.screenshot({ path: `${OUT}/4-neil-done.png` });
   await boss.waitForSelector('text=Done today (3)'); ok(true, 'Boss sees all 3 done live');

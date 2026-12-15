@@ -62,6 +62,8 @@ test('worker can tick done and undo, but not edit or reassign', async () => {
   await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { status: 'done', doneAt: serverTimestamp(), doneDay: '2026-12-15' }));
   await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { status: 'today', doneAt: null, doneDay: null }));
   await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { startedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { pausedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { pausedAt: null, startedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(db, 'jobs/t1'), { text: 'changed' }));
   await assertFails(updateDoc(doc(db, 'jobs/t1'), { status: 'backlog' }));
   await assertFails(deleteDoc(doc(db, 'jobs/t1')));

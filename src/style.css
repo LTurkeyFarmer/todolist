@@ -76,3 +76,25 @@ body.test-mode .tabs { top:1.9em; }
 label.check { display:flex; gap:.6em; align-items:flex-start; margin:.6em 0 1em; }
 label.check input { width:auto; margin-top:.3em; transform:scale(1.4); }
 .gbtn { min-height:48px; display:flex; justify-content:center; margin:.5em 0; }
+.num { display:inline-flex; align-items:center; justify-content:center; min-width:1.7em; height:1.7em; border-radius:99px; background:var(--green); color:#fff; font-size:.8em; font-weight:800; margin-right:.5em; vertical-align:middle; padding:0 .4em; }
+.card.big .num { font-size:.75em; }
+.group-card { --gc:var(--amber); border-left:0; padding:0; overflow:hidden; border:3px solid var(--gc); background:color-mix(in srgb, var(--gc) 7%, #fff); }
+.group-card .group-band { display:flex; align-items:center; gap:.4em; background:var(--gc); color:#fff; padding:.6em .9em; font-weight:800; }
+.group-card .group-band .num { background:#fff; color:var(--gc); }
+.group-card .gname { flex:1; font-size:1.1em; }
+.group-card .gcount { font-size:.85em; opacity:.95; background:#fff3; border-radius:99px; padding:.1em .6em; }
+.group-card ul.items, .group-card .items, .group-card > .row { margin-left:1em; margin-right:1em; }
+.group-card ul.items { padding-left:1.1em; }
+.group-card > .row:last-child, .group-card .items:last-child { margin-bottom:1em; }
+.group-card .items .item:first-child { border-top:0; }
+section.group.real { border-left:5px solid var(--gc); padding-left:.7em; margin-top:1em; }
+section.group.real h2 { color:var(--gc); }
+.chips { display:flex; flex-wrap:wrap; gap:.4em; margin-top:.5em; }
+button.gchip { min-height:34px; padding:.2em .8em; border-radius:99px; background:#fff; color:var(--gc); border:2px solid var(--gc); font-size:.9em; }
+button.gchip.on { background:var(--gc); color:#fff; }
+.order { display:inline-flex; gap:.3em; }
+button.arrow { min-width:48px; font-size:1.2em; font-weight:800; }
+.chip.paused { background:#f6d5cf; color:#8a2a1c; margin-left:.4em; }
+.acts { display:flex; gap:.5em; margin-left:auto; flex-wrap:wrap; justify-content:flex-end; }
+button.pause-btn { color:var(--red); border-color:var(--red); }
+.card.big.group-card, .card.group-card { padding:0; }

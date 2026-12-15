@@ -3,7 +3,7 @@ import {
   orderBy, limit, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import { db, logOut } from './fb.js';
-import { h, mount, toast, todayStr, fmtDate, fmtTime, units } from './ui.js';
+import { h, mount, toast, todayStr, fmtDate, fmtTime, units, docsOf, groupColour, numBadge, recentGroups, rememberGroup } from './ui.js';
 import { swipeable } from './swipe.js';
 import { recorder, saveVoice, deleteVoice, playVoice } from './voice.js';
 import { VOICE_KEEP_DAYS } from './config.js';
@@ -11,7 +11,7 @@ import { VOICE_KEEP_DAYS } from './config.js';
 const NO_GROUP = 'Other jobs';
 
 export function ownerView(user) {
-  const S = { settings: null, jobs: [], doneToday: [], workers: [], requests: [], tab: 'list', worker: localStorage.getItem('worker') || null };
+  const S = { settings: null, history: [], jobs: [], doneToday: [], workers: [], requests: [], tab: 'list', worker: localStorage.getItem('worker') || null };
   const jobsCol = collection(db, 'jobs');
   const err = (e) => toast(e.message);
   const worker = () => S.workers.find((w) => w.id === S.worker) || S.workers[0] || null;
@@ -30,10 +30,10 @@ export function ownerView(user) {
     if (jobs.length > 1) toast(`${jobs.length} jobs added to ${w.name}'s provisional list`);
   }
   const toList = (jobs) => {
-    const started = jobs.filter((j) => j.status === 'today' && j.startedAt);
+    const started = jobs.filter((j) => j.status === 'today' && j.startedAt && !j.pausedAt);
     if (started.length && !confirm(`${worker()?.name || 'They'} has already started:\n\n${started.map((j) => `• ${j.text} (since ${fmtTime(j.startedAt)})`).join('\n')}\n\nTake it back anyway?`)) return;
     const b = writeBatch(db);
-    jobs.forEach((j) => b.update(doc(db, 'jobs', j.id), { status: 'backlog', workerId: null, todayAt: null, pos: null, startedAt: null }));
+    jobs.forEach((j) => b.update(doc(db, 'jobs', j.id), { status: 'backlog', workerId: null, todayAt: null, pos: null, startedAt: null, pausedAt: null }));
     return b.commit().catch(err);
   };
   async function sendPlanned(planned, w) {
@@ -56,14 +56,15 @@ export function ownerView(user) {
 
   // ---------- add-job form (built once so typing isn't lost on live updates) ----------
   const text = h('textarea', { placeholder: 'What needs doing?', rows: 2 });
-  const group = h('input', { placeholder: 'Group (optional) e.g. Top field', list: 'groups' });
-  const groupsList = h('datalist', { id: 'groups' });
+  const group = h('input', { placeholder: 'Group (optional) e.g. Top field' });
+  const groupChips = h('div.chips');
   const voice = voiceButton();
   const addForm = h('form.add', {
     onsubmit: async (e) => {
       e.preventDefault();
       const t = text.value.trim(); if (!t) return text.focus();
       const rec = voice.take(), g = group.value.trim() || null;
+      rememberGroup(g);
       text.value = ''; text.focus(); // clear straight away so typing the next job isn't wiped by a slow upload
       const ref = await addDoc(jobsCol, {
         text: t, group: g, status: 'backlog', workerId: null, pos: null,
@@ -71,7 +72,7 @@ export function ownerView(user) {
       });
       if (rec) await saveVoice(ref.id, rec).catch(async (e2) => { await updateDoc(ref, { hasVoice: false }); toast(e2.message); });
     },
-  }, text, h('div.row', group, groupsList), h('div.row', voice.el, h('button.primary', { type: 'submit' }, 'Add job')));
+  }, text, h('div.row', group), groupChips, h('div.row', voice.el, h('button.primary', { type: 'submit' }, 'Add job')));
 
   // ---------- shell ----------
   const tabs = h('nav.tabs');
@@ -89,7 +90,7 @@ export function ownerView(user) {
     const mine = (st) => S.jobs.filter((j) => j.status === st && w && j.workerId === w.id).sort((a, b) => (a.pos || 0) - (b.pos || 0));
     const planned = mine('planned'), today = mine('today');
     const doneToday = S.doneToday.filter((j) => w && j.workerId === w.id);
-    groupsList.replaceChildren(...[...new Set(S.jobs.map((j) => j.group).filter(Boolean))].map((g) => h('option', { value: g })));
+    fillChips(groupChips, group);
     const tab = (id, label) => h('button' + (S.tab === id ? '.on' : ''), { onclick: () => { S.tab = id; render(); } }, label);
     tabs.replaceChildren(
       tab('list', `All jobs (${backlog.length})`),
@@ -103,9 +104,9 @@ export function ownerView(user) {
     if (S.tab === 'people') body.replaceChildren(peopleView());
   }
 
-  function jobCard(job, extra) {
+  function jobCard(job, extra, n) {
     const c = h('div.card', { onclick: () => editJob(job) },
-      h('div.text', job.text),
+      h('div.text', n && numBadge(n), job.text),
       h('div.row.meta',
         job.hasVoice && h('button.voice.sm', { onclick: (e) => { e.stopPropagation(); playVoice(job.id, e.currentTarget).catch(err); } }, '🔊 Listen'),
         extra));
@@ -120,8 +121,8 @@ export function ownerView(user) {
     const who = w ? w.name : 'today';
     return h('div',
       h('p.hint', `Swipe a job → to put it on ${who}'s provisional list (only you see that). Tap a job to change it.`),
-      keys.map((g) => h('section.group',
-        h('div.group-head', h('h2', g), groups.get(g).length > 1 && h('button.ghost.sm', { onclick: () => toPlanned(groups.get(g)) }, `Add all ${groups.get(g).length} →`)),
+      keys.map((g) => h('section.group' + (g === NO_GROUP ? '' : '.real'), { style: g === NO_GROUP ? null : `--gc:${groupColour(g)}` },
+        h('div.group-head', h('h2', g === NO_GROUP ? g : `📦 ${g}`), groups.get(g).length > 1 && h('button.ghost.sm', { onclick: () => toPlanned(groups.get(g)) }, `Add all ${groups.get(g).length} →`)),
         h('div.list', groups.get(g).map((j) => swipeable(
           jobCard(j, h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toPlanned([j]); } }, `→ ${who}`)),
           { right: { label: `→ ${who}'s provisional list`, run: () => toPlanned([j]) } }))))));
@@ -129,41 +130,39 @@ export function ownerView(user) {
 
   function dayView(planned, today, doneToday, w) {
     if (!w) return h('div.empty', h('p', 'No workers yet. Go to the People tab.'));
-    const pUnits = units(planned);
-    const unitCard = (u, i, editable) => {
+    const pUnits = units(planned), tUnits = units(today);
+    const unitCard = (u, i, list) => {
       const back = h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toList(u.jobs); } }, '← Back to list');
-      const arrows = editable && [
-        h('button.ghost.sm', { disabled: i === 0, 'aria-label': 'Move up', onclick: (e) => { e.stopPropagation(); move(pUnits, i, -1); } }, '↑'),
-        h('button.ghost.sm', { disabled: i === pUnits.length - 1, 'aria-label': 'Move down', onclick: (e) => { e.stopPropagation(); move(pUnits, i, 1); } }, '↓')];
+      const arrows = list.length > 1 && h('span.order',
+        h('button.ghost.sm.arrow', { disabled: i === 0, 'aria-label': 'Move up', onclick: (e) => { e.stopPropagation(); move(list, i, -1); } }, '↑'),
+        h('button.ghost.sm.arrow', { disabled: i === list.length - 1, 'aria-label': 'Move down', onclick: (e) => { e.stopPropagation(); move(list, i, 1); } }, '↓'));
       const c = u.group
-        ? h('div.card.group-card', h('div.text', `📦 ${u.group}`),
-            h('ul.items', u.jobs.map((j) => h('li', { onclick: () => editJob(j) }, j.text, j.hasVoice && ' 🔊', j.startedAt && h('span.chip.started', `Started ${fmtTime(j.startedAt)}`)))),
+        ? h('div.card.group-card', { style: `--gc:${groupColour(u.group)}` },
+            h('div.group-band', numBadge(i + 1), h('span.gname', `📦 ${u.group}`), h('span.gcount', `${u.jobs.length} job${u.jobs.length > 1 ? 's' : ''}`)),
+            h('ul.items', u.jobs.map((j) => h('li', { onclick: () => editJob(j) }, j.text, j.hasVoice && ' 🔊', stateChip(j)))),
             h('div.row.meta', arrows, back))
-        : jobCard(u.jobs[0], [u.jobs[0].startedAt && h('span.chip.started', `Started ${fmtTime(u.jobs[0].startedAt)}`), arrows, back]);
+        : jobCard(u.jobs[0], [stateChip(u.jobs[0]), arrows, back], i + 1);
       return swipeable(c, { left: { label: '← Back to list', run: () => toList(u.jobs) } });
     };
     return h('div',
       h('h2', `Provisional list (${planned.length})`),
-      h('p.hint', `Only you can see this. Put the jobs in order, then press Send. ${w.name} won't see them until you do.`),
-      planned.length ? h('div.list', pUnits.map((u, i) => unitCard(u, i, true)))
+      h('p.hint', `Only you can see this. Use ↑ ↓ to set the order — ${w.name} works from number 1 down. Then press Send.`),
+      planned.length ? h('div.list', pUnits.map((u, i) => unitCard(u, i, pUnits)))
         : h('div.empty', h('p', 'Empty. Swipe jobs → from All jobs to add them here.')),
       planned.length > 0 && h('button.big.send', { onclick: () => sendPlanned(planned, w) }, `Send ${planned.length} job${planned.length > 1 ? 's' : ''} to ${w.name} →`),
       h('h2', `Sent — ${w.name} still to do (${today.length})`),
-      today.length ? h('div.list', units(today).map((u, i) => unitCard(u, i, false)))
+      today.length > 1 && h('p.hint', `You can still change the order here — ${w.name}'s phone updates straight away.`),
+      today.length ? h('div.list', tUnits.map((u, i) => unitCard(u, i, tUnits)))
         : h('div.empty', h('p', 'Nothing waiting.')),
       h('h2', `Done today (${doneToday.length})`),
       h('div.list', doneToday.sort(byTime('doneAt')).reverse().map((j) => h('div.card.done', h('div.text', j.text), h('div.small', [j.group && `${j.group} · `, `Done ${fmtDate(j.doneAt)}`])))));
   }
 
   function historyView() {
-    const box = h('div', h('p', 'Loading…'));
-    getDocs(query(jobsCol, orderBy('doneAt', 'desc'), limit(150))).then((s) => {
-      const rows = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((j) => j.status === 'done');
-      box.replaceChildren(h('p.hint', 'The last 150 finished jobs.'),
-        rows.length ? h('div.list', rows.map((j) => h('div.card.done', h('div.text', j.text), h('div.small', `${wname(j.workerId)} · ${fmtDate(j.doneAt)}`))))
-          : h('div.empty', h('p', 'Nothing finished yet.')));
-    }).catch(err);
-    return box;
+    const rows = S.history;
+    return h('div', h('p.hint', 'The last 150 finished jobs. Updates by itself.'),
+      rows.length ? h('div.list', rows.map((j) => h('div.card.done', h('div.text', j.text), h('div.small', [j.group && `${j.group} · `, `${wname(j.workerId)} · ${fmtDate(j.doneAt)}`]))))
+        : h('div.empty', h('p', 'Nothing finished yet.')));
   }
 
   function peopleView() {
@@ -201,6 +200,19 @@ export function ownerView(user) {
         h('li', 'On their phone: Share → "Add to Home Screen" so it works like an app.')));
   }
 
+  const stateChip = (j) => (j.pausedAt ? h('span.chip.paused', `Not finished · ${fmtDate(j.pausedAt)}`)
+    : j.startedAt && h('span.chip.started', `Started ${fmtTime(j.startedAt)}`));
+
+  // Tap-to-pick chips of recent groups (this device's history + groups on current jobs).
+  function fillChips(box, input) {
+    const names = recentGroups(S.jobs.map((j) => j.group));
+    box.replaceChildren(...names.map((n) => h('button.gchip' + (input.value.trim() === n ? '.on' : ''), {
+      type: 'button', style: `--gc:${groupColour(n)}`,
+      onclick: () => { input.value = input.value.trim() === n ? '' : n; fillChips(box, input); },
+    }, n)));
+    input.oninput = () => fillChips(box, input);
+  }
+
   // ---------- test mode (one-way switch) ----------
   function testModeBox() {
     const giveUp = h('input', { type: 'checkbox' });
@@ -229,10 +241,11 @@ export function ownerView(user) {
   // ---------- edit dialog ----------
   function editJob(job) {
     const t = h('textarea', { rows: 3, value: job.text });
-    const g = h('input', { value: job.group || '', placeholder: 'Group (optional)', list: 'groups' });
+    const g = h('input', { value: job.group || '', placeholder: 'Group (optional)' });
+    const gChips = h('div.chips'); fillChips(gChips, g);
     const v = voiceButton(job.hasVoice ? 'Re-record voice note' : null);
     const dlg = h('dialog.edit',
-      h('h2', 'Change job'), t, g,
+      h('h2', 'Change job'), t, g, gChips,
       h('div.row', v.el,
         job.hasVoice && h('button.voice.sm', { type: 'button', onclick: (e) => playVoice(job.id, e.currentTarget).catch(err) }, '🔊 Listen'),
         job.hasVoice && h('button.ghost.sm', { type: 'button', onclick: async () => {
@@ -241,6 +254,7 @@ export function ownerView(user) {
       h('div.row',
         h('button.primary', { onclick: async () => {
           const rec = v.take();
+          rememberGroup(g.value.trim());
           await updateDoc(doc(db, 'jobs', job.id), { text: t.value.trim() || job.text, group: g.value.trim() || null });
           if (rec) { await saveVoice(job.id, rec).then(() => updateDoc(doc(db, 'jobs', job.id), { hasVoice: true })).catch(err); }
           dlg.close();
@@ -256,7 +270,7 @@ export function ownerView(user) {
   }
 
   // ---------- live data ----------
-  const snap = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const snap = docsOf;
   let day = todayStr(), unDone = null;
   const listenDone = () => {
     unDone?.();
@@ -267,6 +281,7 @@ export function ownerView(user) {
     onSnapshot(collection(db, 'workers'), (s) => { S.workers = snap(s).sort((a, b) => a.name.localeCompare(b.name)); render(); }, err),
     onSnapshot(collection(db, 'requests'), (s) => { S.requests = snap(s); render(); }, err),
     onSnapshot(doc(db, 'settings/app'), (s) => { S.settings = s.data() || null; render(); }, () => {}),
+    onSnapshot(query(jobsCol, orderBy('doneAt', 'desc'), limit(150)), (s) => { S.history = snap(s).filter((j) => j.status === 'done'); if (S.tab === 'done') render(); }, err),
   ];
   listenDone();
   const tick = setInterval(() => { if (todayStr() !== day) { day = todayStr(); listenDone(); } }, 60_000);

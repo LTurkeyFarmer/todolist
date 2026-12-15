@@ -7,7 +7,8 @@ Handover for the next session; a new session should need nothing else. Detail: `
 Idiot-proof job list for farm staff. Flow (from the owner's paper sketch):
 **All jobs** (owner's Task List, jobs can carry a group) → swipe → **Provisional list** (owner-only, put in
 order with ↑/↓) → **Send to Neil** button → **Neil's list** (only thing staff see) → Neil presses **Start**, then
-**Done** (or swipes →) → **Done today** / **Done** history. Owner can recall a sent job (swipe ← / "Back to
+**Done** (or swipes →), or **⏸ Not finished** (stays on his list with **▶ Resume**; boss sees "Not finished") →
+**Done today** / **Done** history (live). Owner can recall a sent job (swipe ← / "Back to
 list"); if Neil has started it the owner gets a warning, and Neil gets a "boss took back" notice.
 A group shows to Neil as one card; he ticks each job; the card goes when all are done.
 Voice notes: owner records on a job; Neil taps 🔊 Listen.
@@ -20,12 +21,18 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
   `settings/app.testMode` — starts true; boss's "Finish testing" (People tab) wipes jobs/voice/workers/requests and
   sets it false for ever (rules enforce one-way). Optional "give up boss role" deletes `settings/app` (test mode only).
   workers = `workers/{uid}` (owner lets them in from `requests/{uid}`).
-- Job statuses: `backlog` → `planned` → `today` → `done`; fields `workerId`, `group`, `pos` (order),
-  `startedAt`, `doneAt`, `doneDay` (YYYY-MM-DD, drives "done today"), `hasVoice`.
+- Job statuses: `backlog` → `planned` → `today` → `done`; fields `workerId`, `group`, `pos` (order, shown as
+  numbers 1..n; boss can reorder provisional AND sent lists — Neil's phone follows live), `startedAt`,
+  `pausedAt` ("not finished"), `doneAt`, `doneDay` (YYYY-MM-DD, drives "done today"), `hasVoice`.
+- Groups get a colour from their name (`groupColour` in `src/ui.js`); recent group names are tap-to-pick chips
+  (localStorage on the boss's device + groups on current jobs).
 - Voice notes: `voice/{jobId}` doc holding audio bytes (≤900 KB, ~2 min, 24 kbps). Owner's app deletes voice
   notes of jobs done > 30 days ago (`VOICE_KEEP_DAYS` in `src/config.js`) — no server functions on Spark.
 - Security is entirely in `firestore.rules`: workers can only read their own `today`/`done` jobs; never
-  `backlog` or `planned`; may only change status/startedAt/doneAt/doneDay.
+  `backlog` or `planned`; may only change status/startedAt/pausedAt/doneAt/doneDay.
+- Live updates: read snapshots with `docsOf` (`serverTimestamps: 'estimate'`) — otherwise a just-written
+  serverTimestamp reads as null and buttons (Start) don't flip until the server replies (bug seen on real
+  phones). `app.js` forces a Firestore reconnect when the page returns from the background after 15 s.
 
 ## Run / test / deploy
 - `npm ci`
@@ -39,10 +46,8 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
   into Firebase console > Firestore > Rules > Publish. Say so explicitly when rules change.
 
 ## Current state (Dec 2026)
-- App built; 9 rule tests + full e2e pass locally. Not yet live.
-- Waiting on owner (see `docs/SETUP.md`): enable Google sign-in, add authorised domain, create Firestore,
-  paste rules, enable Pages (Source: GitHub Actions). Web app registered ("Farm Jobs web"); its config is
-  in `src/config.js`.
+- Live at https://lturkeyfarmer.github.io/todolist/ in TEST MODE; owner trialling on two phones (Dec 2026).
+  Sign-in works on iPhone + Android via the Google button. 11 rule tests + 31-check e2e pass.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`) — farm apps go there.
 
 ## Decisions and why
@@ -63,14 +68,13 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Manifest `display: browser` (not standalone): Google sign-in popups are unreliable in iOS standalone mode.
 
 ## Open items
-- Google sign-in button live (Client ID set Dec 2026) — re-test sign-in on iPhone + Android.
-- **Rules changed (test mode) — owner must re-paste `firestore.rules` and Publish** before using Finish testing.
+- **Rules changed (Not finished / pausedAt) — owner must re-paste `firestore.rules` and Publish**, or Not finished
+  fails with a permissions error.
 - Admin role parked (see Decisions).
-- Real-device check on iPhone + Android once live (sign-in popup, mic recording, voice playback).
+- Real-device check of voice notes (record on boss phone, play on worker phone).
 - Voice notes recorded on Android (webm/opus) need iOS 17.4+ to play on an iPhone — confirm Neil's phone.
 - Owner-claim race: until the owner presses "I'm the boss", anyone who finds the URL could claim it.
   Owner should claim straight after first deploy.
-- Firebase-generated OAuth client: name/ID not yet recorded (Google Cloud console > APIs & Services > Credentials).
 
 ## Pitfalls
 - Do not enable Cloud Storage or switch to Blaze — owner requires £0.
