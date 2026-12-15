@@ -77,8 +77,7 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Manifest `display: browser` (not standalone): Google sign-in popups are unreliable in iOS standalone mode.
 
 ## Open items
-- **Rules changed (Not finished / pausedAt) — owner must re-paste `firestore.rules` and Publish**, or Not finished
-  fails with a permissions error.
+- Live rules match `firestore.rules` on `main` as of Dec 2026 (owner re-published after the pausedAt change).
 - Admin role parked (see Decisions).
 - Real-device check of voice notes (record on boss phone, play on worker phone).
 - Voice notes recorded on Android (webm/opus) need iOS 17.4+ to play on an iPhone — confirm Neil's phone.
