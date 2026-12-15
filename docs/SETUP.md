@@ -24,3 +24,13 @@ sign in, and press **"I'm the boss"** straight away (the first person to press i
 ## Adding Neil
 People tab → send him the link → he signs in with Google → he appears under "Asking to join" → **Let in**.
 On his phone: Share → **Add to Home Screen**.
+
+## Testing first, then resetting
+The app cares about **Google accounts, not phones**. Easiest: test with the farm Google account as the boss
+(the one that will stay boss) and any other Google account as a pretend worker. Afterwards:
+1. App → People → **Remove** the pretend worker.
+2. https://console.firebase.google.com/project/farm-jobs-5e468/firestore/data → for each collection: click it →
+   ⋮ → **Delete collection**. Always: `jobs`, `voice`. Only if a *test* account claimed boss: also `settings`,
+   `workers`, `requests` — then sign in with the farm account and press "I'm the boss" straight away.
+3. Optional: delete test accounts at https://console.firebase.google.com/project/farm-jobs-5e468/authentication/users
+The boss can't be changed from inside the app (deliberate — a worker can never make himself boss).
