@@ -42,11 +42,11 @@ service cloud.firestore {
     match /jobs/{id} {
       allow read: if isOwner() || workerSees(resource.data);
       allow create, delete: if isOwner();
-      // A worker may only tick a job done / undo it. Nothing else.
+      // A worker may only mark a job started, done, or undo it. Nothing else.
       allow update: if isOwner() || (
         workerSees(resource.data)
         && request.resource.data.status in ['today', 'done']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneDay']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneDay', 'startedAt']));
     }
 
     // Voice notes, one doc per job (same id). Kept apart so job lists stay small and fast.

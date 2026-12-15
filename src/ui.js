@@ -22,9 +22,22 @@ export function toast(msg) {
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2600);
 }
 export const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const fmtTime = (ts) => (ts?.toDate ? ts.toDate() : new Date()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 export function fmtDate(ts) {
   if (!ts) return '';
   const d = ts.toDate ? ts.toDate() : new Date(ts);
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' +
     d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
+
+// Sorted jobs -> display units: consecutive-or-not jobs sharing a group become one unit, placed at its first job.
+export function units(jobs) {
+  const out = [], byGroup = new Map();
+  for (const j of jobs) {
+    if (!j.group) { out.push({ group: null, jobs: [j] }); continue; }
+    if (!byGroup.has(j.group)) { const u = { group: j.group, jobs: [] }; byGroup.set(j.group, u); out.push(u); }
+    byGroup.get(j.group).jobs.push(j);
+  }
+  return out;
+}
+

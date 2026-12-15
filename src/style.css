@@ -60,3 +60,13 @@ dialog.edit::backdrop { background:#0006; }
 dialog.edit > * + * { margin-top:.6em; }
 .toast { position:fixed; left:50%; bottom:calc(1.5em + env(safe-area-inset-bottom)); transform:translate(-50%, 2em); opacity:0; background:#222; color:#fff; padding:.7em 1.1em; border-radius:12px; transition:.25s; z-index:100; max-width:90vw; }
 .toast.show { opacity:1; transform:translate(-50%, 0); }
+.group-card { border-left:6px solid var(--amber); }
+.group-card ul.items { margin:.5em 0 0; padding-left:1.2em; }
+.group-card ul.items li { margin:.2em 0; cursor:pointer; }
+.group-card .items .item { border-top:1px solid var(--line); padding:.7em 0 .2em; margin-top:.6em; }
+.group-card .item-text { font-size:1.15em; font-weight:600; }
+.row.space { justify-content:space-between; margin-top:0; }
+button.send { display:block; margin:1em auto 0; background:var(--green2); }
+button:disabled { opacity:.35; }
+button.start-btn { margin-left:auto; padding:.6em 1.4em; background:var(--amber); }
+.chip.started { background:#fbe7c4; color:#7a4e0f; margin-left:.4em; }

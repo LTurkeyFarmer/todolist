@@ -5,28 +5,30 @@
 |---|---|
 | Repo | https://github.com/LTurkeyFarmer/todolist |
 | Registry | `LTurkeyFarmer/farm-app-registry` → `APPS.md` |
-| Status | Planning — no code, nothing deployed |
-| Live address | None yet |
-| Hosting | Firebase **free Spark plan** (no card, cannot be billed). Project name/ID/number: not yet created |
-| Sign-in | Google sign-in for owner and worker (decided Dec 2026). Provider/project not yet set up |
-| Sign-in client ID stored in | N/A yet |
-| Scopes | N/A yet |
-| Expiring items | None yet |
-| Data | None yet. Planned: Firestore only — jobs AND voice notes (voice notes stored inside Firestore, no Cloud Storage) |
+| Status | Built and tested locally; **not live** — waiting on owner setup (`docs/SETUP.md`) |
+| Live address | https://lturkeyfarmer.github.io/todolist/ (once Pages is enabled) |
+| Hosting | Site: GitHub Pages (repo `LTurkeyFarmer/todolist`, workflow `deploy.yml`). Backend: Firebase project name `farm-jobs`, ID `farm-jobs-5e468`, number: not yet recorded. Spark (free) plan, no billing account |
+| Sign-in | Google, via Firebase Authentication, for owner and workers. Owned by the farm's Google account |
+| Sign-in client ID stored in | Firebase web config (`apiKey`, `appId`) in `src/config.js`. The Google OAuth client is created and managed by Firebase in Google Cloud project `farm-jobs-5e468` (APIs & Services → Credentials) |
+| Scopes | openid, email, profile (Firebase defaults); no Google Drive/Gmail access |
+| Expiring items | None known: no certificates or secrets of ours; Pages HTTPS certificate is managed by GitHub |
+| Data | Firestore in project `farm-jobs-5e468` (location intended europe-west2): collections `settings`, `requests`, `workers`, `jobs`, `voice` |
 
 ## The problem it solves
 The owner writes jobs for a farm worker (Neil) in a notes app, copies them into WhatsApp, then has to trim the
 list so Neil isn't overloaded. Neil should only see the jobs allocated for today.
 
-## Spec (agreed in principle, Dec 2026)
-- **Owner screen:** full backlog of jobs for a worker; jobs can be grouped (e.g. "Van", "Top field").
-  Swipe right → job moves onto the worker's Today list. Swipe back to un-allocate.
-  Owner sees the worker's Today list split into *To do* / *Done*.
-- **Worker screen:** only today's jobs. Big cards: short description + play button if a voice note exists.
-  Swipe to mark done. Nothing else — no backlog, no editing. Must be idiot-proof.
-- **Voice notes:** owner records audio directly onto a job card (idea from Lindsay).
-- Should support more than one worker later at little extra cost.
-- Install as a home-screen web app (iPhone + Android), no app store.
+## Spec (as built, Dec 2026 — from the owner's paper sketch)
+1. **All jobs** (Task List): owner adds jobs, optional group (e.g. "Top field") and voice note.
+2. Swipe → (or "→ Neil" / "Add all n →" for a group) puts jobs on the worker's **Provisional list**.
+3. **Provisional list**: owner-only; reorder with ↑/↓ (groups move as one); **Send to Neil** publishes it.
+4. **Neil's list**: the only part staff see. Groups are one card. Each job: 🔊 Listen, **Start**, then **Done**
+   (or swipe → to finish). Owner sees "Started hh:mm".
+5. **Done**: done-today on both screens; owner's Done tab shows the last 150 finished jobs.
+- **Recall**: owner swipes ← / "Back to list" on a sent job. If it's started, the owner must confirm; Neil gets
+  a "boss took back" message.
+- Unfinished sent jobs stay on Neil's list the next day; finished ones drop off overnight.
+- Multiple workers supported (owner picks the worker at the top when there's more than one).
 
 ## Decisions made (Dec 2026)
 - Worker (Neil) signs in with his own Google account — owner chose security over link+PIN.
@@ -39,6 +41,11 @@ list so Neil isn't overloaded. Neil should only see the jobs allocated for today
   compressed audio, max ~2 minutes (well under Firestore's 1 MiB per-document limit), deleted automatically
   some days after the job is done to stay inside the 1 GiB free allowance.
 
-## Open decisions (awaiting owner)
-1. Owner to create the Firebase project `farm-jobs` (Spark plan) under the farm's Google account and send the project ID.
-2. How long to keep voice notes after a job is done (proposed 30 days; job text history kept forever).
+## Further decisions (Dec 2026)
+- Daily tasks = jobs picked for today (not repeating jobs).
+- Send button, not live swiping. Groups as one card. Start/Done + recall warning.
+
+## Open items (awaiting owner)
+1. Complete `docs/SETUP.md` and send apiKey, appId and project number. (Project created: ID `farm-jobs-5e468`.)
+2. Confirm 30 days for keeping voice notes after a job is done (built with 30; job text kept forever).
+3. Real-phone test on Neil's phone (iPhone needs iOS 17.4+ to play voice notes recorded on Android).

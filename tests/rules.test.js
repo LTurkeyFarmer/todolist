@@ -20,6 +20,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'workers/neil'), { name: 'Neil' });
     await setDoc(doc(db, 'jobs/b1'), { text: 'secret backlog', status: 'backlog', workerId: null });
     await setDoc(doc(db, 'jobs/t1'), { text: 'feed', status: 'today', workerId: 'neil', doneAt: null, doneDay: null });
+    await setDoc(doc(db, 'jobs/p1'), { text: 'not sent yet', status: 'planned', workerId: 'neil', pos: 1 });
     await setDoc(doc(db, 'jobs/o1'), { text: 'other man', status: 'today', workerId: 'bob' });
     await setDoc(doc(db, 'voice/t1'), { mime: 'audio/webm' });
     await setDoc(doc(db, 'voice/b1'), { mime: 'audio/webm' });
@@ -45,10 +46,22 @@ test("worker sees his today jobs and their voice notes, not other workers'", asy
   await assertFails(getDoc(doc(db, 'jobs/o1')));
 });
 
+test('worker cannot see his provisional (not yet sent) list', async () => {
+  const db = as('neil');
+  await assertFails(getDoc(doc(db, 'jobs/p1')));
+  await assertFails(getDocs(query(collection(db, 'jobs'), where('workerId', '==', 'neil'), where('status', '==', 'planned'))));
+  await assertFails(updateDoc(doc(db, 'jobs/p1'), { status: 'done' }));
+});
+
+test("worker can list today's done jobs", async () => {
+  await assertSucceeds(getDocs(query(collection(as('neil'), 'jobs'), where('workerId', '==', 'neil'), where('status', '==', 'done'), where('doneDay', '==', '2026-12-15'))));
+});
+
 test('worker can tick done and undo, but not edit or reassign', async () => {
   const db = as('neil');
   await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { status: 'done', doneAt: serverTimestamp(), doneDay: '2026-12-15' }));
   await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { status: 'today', doneAt: null, doneDay: null }));
+  await assertSucceeds(updateDoc(doc(db, 'jobs/t1'), { startedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(db, 'jobs/t1'), { text: 'changed' }));
   await assertFails(updateDoc(doc(db, 'jobs/t1'), { status: 'backlog' }));
   await assertFails(deleteDoc(doc(db, 'jobs/t1')));

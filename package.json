@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-farm-jobs \"node --test tests/*.test.js\"",
-    "emulators": "firebase emulators:start --only auth,firestore --project demo-farm-jobs"
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-farm-jobs",
+    "test:e2e": "npm run build && firebase emulators:exec --only auth,firestore --project demo-farm-jobs \"node tests/serve-and-e2e.mjs\""
   },
   "dependencies": {
     "firebase": "^12.19.0"
