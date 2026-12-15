@@ -19,8 +19,9 @@ Not yet — no code. Fill in when the stack is chosen.
 - Needs a hosted backend: owner and worker use different phones, so browser-only storage won't work.
 - Proposed Firebase (hosting, Firestore, Storage for voice notes) — cheap at this scale; Storage requires the
   pay-as-you-go (Blaze) plan. Not yet confirmed by owner.
-- Proposed worker access by personal link + PIN to keep it idiot-proof. Trade-off: link+PIN holder can see
-  today's jobs. Not yet confirmed.
+- Worker signs in with his own Google account (owner's choice, Dec 2026) — needs a Google account for Neil.
+- No push notifications to the worker. Done jobs kept as history, cleared from Today overnight.
+- Google Drive rejected as the data store: it holds files, not live shared data; no instant two-phone sync.
 
 ## Open items
 See "Open decisions" in `docs/HANDOVER.md`.

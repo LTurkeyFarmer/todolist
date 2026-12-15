@@ -8,7 +8,7 @@
 | Status | Planning — no code, nothing deployed |
 | Live address | None yet |
 | Hosting | Proposed: Firebase (Google Cloud). Project name/ID/number: not yet created |
-| Sign-in | Proposed: Google sign-in (owner); worker link + 4-digit PIN. Not confirmed |
+| Sign-in | Google sign-in for owner and worker (decided Dec 2026). Provider/project not yet set up |
 | Sign-in client ID stored in | N/A yet |
 | Scopes | N/A yet |
 | Expiring items | None yet |
@@ -28,8 +28,10 @@ list so Neil isn't overloaded. Neil should only see the jobs allocated for today
 - Should support more than one worker later at little extra cost.
 - Install as a home-screen web app (iPhone + Android), no app store.
 
+## Decisions made (Dec 2026)
+- Worker (Neil) signs in with his own Google account — owner chose security over link+PIN.
+- No notifications to the worker; he checks the app.
+- Done jobs leave the worker's list overnight but are kept in a history the owner can see.
+
 ## Open decisions (awaiting owner)
-1. Confirm hosting: Firebase vs alternative (Microsoft 365 / Azure if the farm runs on Microsoft).
-2. Confirm worker access: personal link + PIN (simple; anyone with link+PIN sees today's jobs) vs full sign-in.
-3. Notifications to worker when jobs are added? (iPhone needs the app added to home screen first.)
-4. Do done jobs disappear overnight, or stay in a history?
+1. Confirm hosting: Firebase (recommended) — owner asked how it differs from Google Drive; explained.
