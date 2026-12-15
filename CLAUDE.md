@@ -48,7 +48,10 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 ## Decisions and why
 - Must cost £0 → Spark plan, no card; over-limit stops rather than bills. No Cloud Storage/Functions (Blaze only).
 - GitHub Pages rather than Firebase Hosting: deploys from GitHub with no service-account secret.
-- Sign-in via popup (not redirect): redirect breaks on Safari when the site isn't on the authDomain.
+- Sign-in: Firebase popup FAILED on a real iPhone (Dec 2026, "missing initial state" on firebaseapp.com — app and
+  authDomain are different sites, Safari partitions storage). Fix: Google Identity Services button → ID token →
+  `signInWithCredential` (`src/fb.js`), enabled when `GOOGLE_CLIENT_ID` in `src/config.js` is set. Needs origin
+  https://lturkeyfarmer.github.io on the Firebase auto-created web OAuth client. Popup kept only as fallback.
 - Neil signs in with his own Google account (owner chose this over link+PIN).
 - Send button rather than live swiping: Neil never sees a half-sorted list (owner's choice).
 - Groups = one card for Neil, ticked item by item (owner's choice). Reorder with ↑/↓ buttons, not drag
@@ -60,6 +63,7 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Manifest `display: browser` (not standalone): Google sign-in popups are unreliable in iOS standalone mode.
 
 ## Open items
+- **Waiting on owner: OAuth Client ID** (+ authorised origin added) → put in `GOOGLE_CLIENT_ID`. Then re-test iPhone sign-in.
 - **Rules changed (test mode) — owner must re-paste `firestore.rules` and Publish** before using Finish testing.
 - Admin role parked (see Decisions).
 - Real-device check on iPhone + Android once live (sign-in popup, mic recording, voice playback).

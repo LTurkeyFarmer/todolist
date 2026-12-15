@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import { db, configured, signIn, logOut, onUser, emulator } from './fb.js';
+import { db, configured, signIn, logOut, onUser, emulator, useGoogleButton, renderGoogleButton } from './fb.js';
 import { h, mount, toast } from './ui.js';
 import { ownerView } from './owner.js';
 import { workerView } from './worker.js';
@@ -21,7 +21,8 @@ if (!configured) {
     if (!user) {
       mount(screen('Farm Jobs',
         h('p', 'Sign in with your Google account to see your jobs.'),
-        h('button.big', { onclick: () => signIn().catch((e) => toast(e.code === 'auth/popup-blocked' ? 'Please allow pop-ups and try again' : e.message)) }, 'Sign in with Google'),
+        useGoogleButton ? googleBtn()
+          : h('button.big', { onclick: () => signIn().catch((e) => toast(e.code === 'auth/popup-blocked' ? 'Please allow pop-ups and try again' : e.message)) }, 'Sign in with Google'),
         emulator && h('p.small', 'TEST MODE (emulator)')));
       return;
     }
@@ -50,6 +51,12 @@ if (!configured) {
       }
     }, (e) => toast(e.message)));
   });
+}
+
+function googleBtn() {
+  const el = h('div.gbtn', h('p.small', 'Loading Google sign-in…'));
+  renderGoogleButton(el, (e) => toast(e.message)).then(() => el.querySelector('p.small')?.remove()).catch((e) => { el.replaceChildren(h('p.warn', e.message)); });
+  return h('div', el, h('p.small', 'Opened from WhatsApp? If sign-in fails, tap ⋯ / Share and choose "Open in Safari" or "Open in Chrome".'));
 }
 
 function claimScreen(user) {

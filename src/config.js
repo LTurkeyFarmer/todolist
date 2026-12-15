@@ -8,6 +8,11 @@ export const firebaseConfig = {
   messagingSenderId: '109183196037',
   appId: '1:109183196037:web:4a22241795ac87abedc2ec',
 };
+// Google sign-in button (Google Identity Services). OAuth client = "Web client (auto created by Google Service)"
+// in Google Cloud project farm-jobs-5e468 > APIs & Services > Credentials. Its Authorised JavaScript origins must
+// include https://lturkeyfarmer.github.io . Public identifier, not a secret. Empty = fall back to Firebase popup
+// (which fails on iPhone Safari because the app and firebaseapp.com are different sites).
+export const GOOGLE_CLIENT_ID = '';
 // How long voice notes are kept after a job is done (written job text is kept forever).
 export const VOICE_KEEP_DAYS = 30;
 export const VOICE_MAX_SECONDS = 120;

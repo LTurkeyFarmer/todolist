@@ -9,7 +9,7 @@
 | Live address | https://lturkeyfarmer.github.io/todolist/ (once Pages is enabled) |
 | Hosting | Site: GitHub Pages (repo `LTurkeyFarmer/todolist`, workflow `deploy.yml`). Backend: Firebase project name `farm-jobs`, ID `farm-jobs-5e468`, number `109183196037`. Spark (free) plan, no billing account |
 | Sign-in | Google, via Firebase Authentication, for owner and workers. Owned by the farm's Google account |
-| Sign-in client ID stored in | Firebase web config (`apiKey`, `appId`) in `src/config.js`. The Google OAuth client is created and managed by Firebase in Google Cloud project `farm-jobs-5e468` (APIs & Services → Credentials) |
+| Sign-in client ID stored in | `src/config.js`: Firebase web config (`apiKey`, `appId`) and `GOOGLE_CLIENT_ID` = OAuth client "Web client (auto created by Google Service)" in Google Cloud project `farm-jobs-5e468` (APIs & Services → Credentials), authorised JavaScript origin https://lturkeyfarmer.github.io |
 | Scopes | openid, email, profile (Firebase defaults); no Google Drive/Gmail access |
 | Expiring items | None known: no certificates or secrets of ours; Pages HTTPS certificate is managed by GitHub |
 | Data | Firestore in project `farm-jobs-5e468` (location intended europe-west2): collections `settings`, `requests`, `workers`, `jobs`, `voice` |
