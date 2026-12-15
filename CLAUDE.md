@@ -64,6 +64,7 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 ## Pitfalls
 - Do not enable Cloud Storage or switch to Blaze — owner requires £0.
 - Firestore location is permanent once chosen (should be europe-west2, London).
+- Firebase console menus changed in 2026 (no "Build" menu): give the owner direct console URLs, as in docs/SETUP.md.
 - `firestore.rules` changes need a manual Publish in the console (see above) — tests passing ≠ live.
 - `src/config.js` apiKey/appId are public identifiers, fine to commit. Never commit service-account keys.
 - Firestore rules must match queries: worker queries must filter `workerId == uid` and an explicit status.
