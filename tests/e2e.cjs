@@ -54,7 +54,7 @@ async function swipe(page, loc, dir) {
 
   await swipe(boss, boss.locator('.card', { hasText: 'Feed the turkeys' }), +1);
   await boss.waitForSelector('text=Feed the turkeys', { state: 'detached' });
-  await boss.locator('section.group', { hasText: 'Top field' }).getByRole('button', { name: /Add all 2/ }).click();
+  await boss.locator('.group-card', { hasText: 'Top field' }).getByRole('button', { name: /Add all 2/ }).click();
   await boss.getByRole('button', { name: /Neil's day/ }).click();
   await boss.waitForSelector('text=Provisional list (3)'); ok(true, 'Swipe + "Add all" put 3 jobs on provisional list');
   await neil.waitForTimeout(800);
@@ -127,6 +127,37 @@ async function swipe(page, loc, dir) {
   await neil.waitForSelector('.card:has-text("Secret")', { state: 'detached' }); ok(true, 'Confirmed recall takes it off Neil\'s phone');
   await boss.getByRole('button', { name: 'Done', exact: true }).click();
   await boss.waitForSelector('text=Neil ·'); ok(true, 'History shows finished jobs');
+
+  // Groups: whole card on All jobs; single jobs move out and come back into their group
+  await boss.getByRole('button', { name: /All jobs/ }).click();
+  await add('Muck out', 'Barn'); await add('Sweep the yard', 'Barn');
+  const barn = () => boss.locator('.group-card', { hasText: 'Barn' });
+  ok(await barn().locator('.gitem').count() === 2, 'Group shown as one card on All jobs');
+  await barn().locator('.gitem', { hasText: 'Sweep' }).getByRole('button', { name: /→ Neil/ }).click();
+  await boss.waitForFunction(() => document.querySelectorAll('.group-card .gitem').length === 1);
+  ok(true, 'A single job can be moved out of a group');
+  await boss.getByRole('button', { name: /Neil's day/ }).click();
+  ok(await boss.locator('.group-card', { hasText: 'Barn' }).locator('text=Sweep the yard').count() === 1, 'Moved job remembers its group (shows under Barn)');
+  await boss.locator('.group-card', { hasText: 'Barn' }).getByRole('button', { name: /Back to list/ }).click();
+  await boss.getByRole('button', { name: /All jobs/ }).click();
+  await boss.waitForFunction(() => [...document.querySelectorAll('.group-card')].some((c) => c.textContent.includes('Barn') && c.querySelectorAll('.gitem').length === 2));
+  ok(true, 'Taken back, it returns into its group card');
+  await barn().getByRole('button', { name: /Add all 2/ }).click();
+  await boss.getByRole('button', { name: /Neil's day/ }).click();
+
+  await boss.locator('.gitem', { hasText: 'Sweep' }).getByRole('button', { name: /this one/ }).click();
+  await boss.waitForFunction(() => !document.body.textContent.includes('Sweep the yard'));
+  ok(await boss.locator('text=Muck out').count() === 1, 'One job can be taken back out of a group on the provisional list');
+  // "+" on a provisional group card adds straight into that group there
+  await boss.locator('.group-card', { hasText: 'Barn' }).getByRole('button', { name: /Add a job to Barn/ }).click();
+  await boss.fill('dialog textarea', 'Fix the barn door'); await boss.getByRole('button', { name: 'Add job' }).last().click();
+  await boss.waitForFunction(() => [...document.querySelectorAll('.group-card')].some((c) => c.textContent.includes('Barn') && c.textContent.includes('Fix the barn door')));
+  ok(true, '+ on a group card adds a job into that group (provisional list)');
+  await boss.getByRole('button', { name: /All jobs/ }).click();
+  await barn().getByRole('button', { name: /Add a job to Barn/ }).click();
+  await boss.fill('dialog textarea', 'Clean the barn windows'); await boss.getByRole('button', { name: 'Add job' }).last().click();
+  await boss.waitForSelector('.group-card:has-text("Barn") >> text=Clean the barn windows');
+  ok(true, '+ on a group card adds a job into that group (All jobs)');
 
   // One-way test mode
   ok(await boss.evaluate(() => document.body.classList.contains('test-mode')) && await neil.evaluate(() => document.body.classList.contains('test-mode')), 'TEST MODE banner on both phones');

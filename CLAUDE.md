@@ -26,6 +26,10 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
   `pausedAt` ("not finished"), `doneAt`, `doneDay` (YYYY-MM-DD, drives "done today"), `hasVoice`.
 - Branding: Lydiard Turkeys — slate blue `#4A6580` + white (sampled from the logo the owner supplied, saved as
   `src/logo.jpg`). Colours are CSS variables at the top of `src/style.css` (`--brand`; `--ok` green for Done/Send).
+- Groups: on All jobs a group is ONE card (band with "Add all →"); each job inside can still be moved alone and
+  keeps its `group`, so it shows under that group elsewhere and returns into the card when taken back. Group cards
+  on the provisional/sent lists have "← this one" per job. A round **+** on every group card adds a job into that
+  group in place (All jobs → backlog; provisional → planned; sent → straight to the worker).
 - Groups get a colour from their name (`groupColour` in `src/ui.js`); recent group names are tap-to-pick chips
   (localStorage on the boss's device + groups on current jobs).
 - Voice notes: `voice/{jobId}` doc holding audio bytes (≤900 KB, ~2 min, 24 kbps). Owner's app deletes voice
@@ -43,7 +47,10 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - `npm run test:e2e` — full two-phone flow in Playwright against Auth+Firestore emulators. For screenshots,
   run emulators yourself and `node tests/serve-and-e2e.mjs <dir>` (npm args get passed to firebase, not the test). Local manual testing: `npm run emulators`, serve `dist/`, open
   `http://localhost:PORT/?emu`; `window.__emuSignIn(uid, name)` signs in a fake user (emulator only).
-- Deploy: push/merge to `main` → GitHub Action runs rule tests, builds, publishes to Pages.
+- Deploy: push/merge to `main` → GitHub Action runs rule tests, builds, publishes to Pages. `build.mjs` stamps a
+  version hash: `index.html` loads `app.js?v=…`/`style.css?v=…`, and `version.json` lets open apps self-reload onto
+  a new deploy (checked on open, on return to the app, every 5 min) — Pages caches files for 10 min otherwise.
+- The `deploy-pages` step occasionally fails on GitHub's side (tests pass); the next push or a re-run fixes it.
 - Rules are NOT deployed by CI (no secrets wanted): after changing `firestore.rules`, the owner pastes it
   into Firebase console > Firestore > Rules > Publish. Say so explicitly when rules change.
 

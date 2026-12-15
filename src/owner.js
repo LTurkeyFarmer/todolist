@@ -119,28 +119,75 @@ export function ownerView(user) {
     backlog.sort(byTime('createdAt')).forEach((j) => { const g = j.group || NO_GROUP; groups.set(g, [...(groups.get(g) || []), j]); });
     const keys = [...groups.keys()].sort((a, b) => (a === NO_GROUP) - (b === NO_GROUP) || a.localeCompare(b));
     const who = w ? w.name : 'today';
+    const send = (j) => h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toPlanned([j]); } }, `→ ${who}`);
+    const swipeTo = (el, jobs) => swipeable(el, { right: { label: `→ ${who}'s provisional list`, run: () => toPlanned(jobs) } });
     return h('div',
       h('p.hint', `Swipe a job → to put it on ${who}'s provisional list (only you see that). Tap a job to change it.`),
-      keys.map((g) => h('section.group' + (g === NO_GROUP ? '' : '.real'), { style: g === NO_GROUP ? null : `--gc:${groupColour(g)}` },
-        h('div.group-head', h('h2', g === NO_GROUP ? g : `📦 ${g}`), groups.get(g).length > 1 && h('button.ghost.sm', { onclick: () => toPlanned(groups.get(g)) }, `Add all ${groups.get(g).length} →`)),
-        h('div.list', groups.get(g).map((j) => swipeable(
-          jobCard(j, h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toPlanned([j]); } }, `→ ${who}`)),
-          { right: { label: `→ ${who}'s provisional list`, run: () => toPlanned([j]) } }))))));
+      h('div.list', keys.map((g) => {
+        const jobs = groups.get(g);
+        if (g === NO_GROUP) return jobs.map((j) => swipeTo(jobCard(j, send(j)), [j]));
+        // A group is one card; each job inside can still be moved on its own and keeps its group name.
+        return h('div.card.group-card', { style: `--gc:${groupColour(g)}` },
+          h('div.group-band', h('span.gname', `📦 ${g}`), h('span.gcount', `${jobs.length} job${jobs.length > 1 ? 's' : ''}`),
+            h('button.band-btn', { onclick: () => toPlanned(jobs) }, jobs.length > 1 ? `Add all ${jobs.length} →` : `→ ${who}`)),
+          h('div.gitems', jobs.map((j) => swipeTo(groupItem(j, send(j)), [j]))),
+          plusBtn(g, 'backlog'));
+      })));
+  }
+
+  // "+" on a group card: add a new job straight into that group, wherever the card is
+  // (All jobs -> list; provisional -> provisional; sent -> straight onto the worker's phone).
+  function plusBtn(group, status) {
+    return h('button.plus', { 'aria-label': `Add a job to ${group}`, title: `Add a job to ${group}`,
+      onclick: (e) => { e.stopPropagation(); addToGroup(group, status); } }, '+');
+  }
+  function addToGroup(group, status) {
+    const w = worker();
+    const t = h('textarea', { rows: 2, placeholder: 'What needs doing?' });
+    const v = voiceButton();
+    const where = status === 'today' ? `straight onto ${w?.name || 'the worker'}'s phone` : status === 'planned' ? 'onto the provisional list' : 'onto your list';
+    const dlg = h('dialog.edit', { style: `--gc:${groupColour(group)}` },
+      h('h2.dlg-title', `+ Add to 📦 ${group}`), h('p.small', `Goes ${where}.`), t, h('div.row', v.el),
+      h('div.row',
+        h('button.primary', { onclick: async () => {
+          const text = t.value.trim(); if (!text) return t.focus();
+          const rec = v.take();
+          const assigned = status !== 'backlog' && w;
+          const ref = await addDoc(jobsCol, {
+            text, group, status: assigned ? status : 'backlog', workerId: assigned ? w.id : null,
+            pos: assigned ? nextPos(w.id) : null, hasVoice: !!rec, createdAt: serverTimestamp(),
+            todayAt: assigned && status === 'today' ? serverTimestamp() : null, doneAt: null, doneDay: null,
+          }).catch(err);
+          dlg.close();
+          if (ref && rec) await saveVoice(ref.id, rec).catch(async (e2) => { await updateDoc(ref, { hasVoice: false }); toast(e2.message); });
+        } }, 'Add job'),
+        h('button.ghost', { onclick: () => dlg.close() }, 'Cancel')));
+    dlg.addEventListener('close', () => { v.cancel(); dlg.remove(); });
+    document.body.append(dlg); dlg.showModal(); t.focus();
+  }
+
+  // One job row inside a group card (owner screens). Tap to edit.
+  function groupItem(j, ...actions) {
+    return h('div.gitem', { onclick: () => editJob(j) },
+      h('div.gtext', j.text, stateChip(j)),
+      h('div.row.meta',
+        j.hasVoice && h('button.voice.sm', { onclick: (e) => { e.stopPropagation(); playVoice(j.id, e.currentTarget).catch(err); } }, '🔊 Listen'),
+        actions));
   }
 
   function dayView(planned, today, doneToday, w) {
     if (!w) return h('div.empty', h('p', 'No workers yet. Go to the People tab.'));
     const pUnits = units(planned), tUnits = units(today);
     const unitCard = (u, i, list) => {
-      const back = h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toList(u.jobs); } }, '← Back to list');
+      const back = h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toList(u.jobs); } }, u.jobs.length > 1 ? '← All back to list' : '← Back to list');
       const arrows = list.length > 1 && h('span.order',
         h('button.ghost.sm.arrow', { disabled: i === 0, 'aria-label': 'Move up', onclick: (e) => { e.stopPropagation(); move(list, i, -1); } }, '↑'),
         h('button.ghost.sm.arrow', { disabled: i === list.length - 1, 'aria-label': 'Move down', onclick: (e) => { e.stopPropagation(); move(list, i, 1); } }, '↓'));
       const c = u.group
         ? h('div.card.group-card', { style: `--gc:${groupColour(u.group)}` },
             h('div.group-band', numBadge(i + 1), h('span.gname', `📦 ${u.group}`), h('span.gcount', `${u.jobs.length} job${u.jobs.length > 1 ? 's' : ''}`)),
-            h('ul.items', u.jobs.map((j) => h('li', { onclick: () => editJob(j) }, j.text, j.hasVoice && ' 🔊', stateChip(j)))),
-            h('div.row.meta', arrows, back))
+            h('div.gitems', u.jobs.map((j) => groupItem(j, u.jobs.length > 1 && h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toList([j]); } }, '← this one')))),
+            h('div.row.meta', arrows, back, plusBtn(u.group, u.jobs[0].status)))
         : jobCard(u.jobs[0], [stateChip(u.jobs[0]), arrows, back], i + 1);
       return swipeable(c, { left: { label: '← Back to list', run: () => toList(u.jobs) } });
     };

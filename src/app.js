@@ -15,6 +15,23 @@ document.addEventListener('visibilitychange', async () => {
   if (hiddenAt && Date.now() - hiddenAt > 15_000) { try { await disableNetwork(db); await enableNetwork(db); } catch {} }
 });
 window.addEventListener('online', () => enableNetwork(db).catch(() => {}));
+
+// Self-update: if a newer version has been deployed, reload onto it (the ?v= query makes the browser fetch a
+// fresh index.html instead of its 10-minute cached copy). Checked on open, on return to the app and every 5 min.
+const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+async function checkForUpdate() {
+  if (BUILD === 'dev' || emulator) return;
+  try {
+    const { v } = await (await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+    if (!v || v === BUILD) return;
+    if (sessionStorage.getItem('reloadedFor') === v) return; // never loop
+    sessionStorage.setItem('reloadedFor', v);
+    location.replace(location.pathname + '?v=' + v);
+  } catch {}
+}
+checkForUpdate();
+setInterval(checkForUpdate, 5 * 60_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
 
 function screen(title, ...body) {

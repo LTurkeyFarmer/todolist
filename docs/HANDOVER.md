@@ -27,6 +27,8 @@ list so Neil isn't overloaded. Neil should only see the jobs allocated for today
 5. **Done**: done-today on both screens; owner's Done tab shows the last 150 finished jobs.
 - **Not finished**: once started, Neil can press ⏸ Not finished; the job stays on his list with ▶ Resume and the
   boss sees "Not finished · date". Recalling a not-finished job gives no warning (it isn't in progress).
+- Groups: one card on All jobs; single jobs can be moved out and keep their group; **+** on a group card adds a job
+  into that group wherever the card is.
 - Jobs are numbered 1..n; the boss can reorder the sent list too and Neil's phone follows live.
 - **Recall**: owner swipes ← / "Back to list" on a sent job. If it's started, the owner must confirm; Neil gets
   a "boss took back" message.
