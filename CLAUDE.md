@@ -15,7 +15,7 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 ## Stack
 - Static site (vanilla JS modules bundled with esbuild) — `src/`, built to `dist/` by `build.mjs`.
 - Hosted on **GitHub Pages**: https://lturkeyfarmer.github.io/todolist/ (deployed by `.github/workflows/deploy.yml`).
-- **Firebase project `farm-jobs-5e468`, free Spark plan** — Google sign-in (Firebase Auth) + Firestore only.
+- **Firebase project `farm-jobs-5e468` (number 109183196037), free Spark plan** — Google sign-in (Firebase Auth) + Firestore only.
 - Roles: `settings/app.ownerUid` (first person to press "I'm the boss" — one-time claim);
   workers = `workers/{uid}` (owner lets them in from `requests/{uid}`).
 - Job statuses: `backlog` → `planned` → `today` → `done`; fields `workerId`, `group`, `pos` (order),
@@ -39,8 +39,8 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 ## Current state (Dec 2026)
 - App built; 9 rule tests + full e2e pass locally. Not yet live.
 - Waiting on owner (see `docs/SETUP.md`): enable Google sign-in, add authorised domain, create Firestore,
-  paste rules, register web app and send **apiKey + appId** for `src/config.js`, enable Pages
-  (Source: GitHub Actions), tell us the Firebase **project number**.
+  paste rules, enable Pages (Source: GitHub Actions). Web app registered ("Farm Jobs web"); its config is
+  in `src/config.js`.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`) — farm apps go there.
 
 ## Decisions and why

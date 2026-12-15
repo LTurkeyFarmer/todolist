@@ -7,7 +7,7 @@
 | Registry | `LTurkeyFarmer/farm-app-registry` → `APPS.md` |
 | Status | Built and tested locally; **not live** — waiting on owner setup (`docs/SETUP.md`) |
 | Live address | https://lturkeyfarmer.github.io/todolist/ (once Pages is enabled) |
-| Hosting | Site: GitHub Pages (repo `LTurkeyFarmer/todolist`, workflow `deploy.yml`). Backend: Firebase project name `farm-jobs`, ID `farm-jobs-5e468`, number: not yet recorded. Spark (free) plan, no billing account |
+| Hosting | Site: GitHub Pages (repo `LTurkeyFarmer/todolist`, workflow `deploy.yml`). Backend: Firebase project name `farm-jobs`, ID `farm-jobs-5e468`, number `109183196037`. Spark (free) plan, no billing account |
 | Sign-in | Google, via Firebase Authentication, for owner and workers. Owned by the farm's Google account |
 | Sign-in client ID stored in | Firebase web config (`apiKey`, `appId`) in `src/config.js`. The Google OAuth client is created and managed by Firebase in Google Cloud project `farm-jobs-5e468` (APIs & Services → Credentials) |
 | Scopes | openid, email, profile (Firebase defaults); no Google Drive/Gmail access |
@@ -46,6 +46,6 @@ list so Neil isn't overloaded. Neil should only see the jobs allocated for today
 - Send button, not live swiping. Groups as one card. Start/Done + recall warning.
 
 ## Open items (awaiting owner)
-1. Complete `docs/SETUP.md` and send apiKey, appId and project number. (Project created: ID `farm-jobs-5e468`.)
+1. Finish `docs/SETUP.md` steps 1–4 and 6 (web app registered; config is in `src/config.js`).
 2. Confirm 30 days for keeping voice notes after a job is done (built with 30; job text kept forever).
 3. Real-phone test on Neil's phone (iPhone needs iOS 17.4+ to play voice notes recorded on Android).
