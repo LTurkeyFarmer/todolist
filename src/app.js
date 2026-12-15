@@ -18,7 +18,7 @@ window.addEventListener('online', () => enableNetwork(db).catch(() => {}));
 window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
 
 function screen(title, ...body) {
-  return h('main.center', h('div.logo', '🚜'), h('h1', title), ...body);
+  return h('main.center', h('img.logo-img', { src: 'logo.jpg', alt: 'Lydiard Turkeys' }), h('h1', title), ...body);
 }
 
 if (!configured) {

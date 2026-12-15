@@ -24,6 +24,8 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Job statuses: `backlog` → `planned` → `today` → `done`; fields `workerId`, `group`, `pos` (order, shown as
   numbers 1..n; boss can reorder provisional AND sent lists — Neil's phone follows live), `startedAt`,
   `pausedAt` ("not finished"), `doneAt`, `doneDay` (YYYY-MM-DD, drives "done today"), `hasVoice`.
+- Branding: Lydiard Turkeys — slate blue `#4A6580` + white (sampled from the logo the owner supplied, saved as
+  `src/logo.jpg`). Colours are CSS variables at the top of `src/style.css` (`--brand`; `--ok` green for Done/Send).
 - Groups get a colour from their name (`groupColour` in `src/ui.js`); recent group names are tap-to-pick chips
   (localStorage on the boss's device + groups on current jobs).
 - Voice notes: `voice/{jobId}` doc holding audio bytes (≤900 KB, ~2 min, 24 kbps). Owner's app deletes voice
