@@ -1,0 +1,249 @@
+import {
+  collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc, getDocs,
+  orderBy, limit, serverTimestamp, writeBatch,
+} from 'firebase/firestore';
+import { db, logOut } from './fb.js';
+import { h, mount, toast, todayStr, fmtDate } from './ui.js';
+import { swipeable } from './swipe.js';
+import { recorder, saveVoice, deleteVoice, playVoice } from './voice.js';
+import { VOICE_KEEP_DAYS } from './config.js';
+
+const NO_GROUP = 'Other jobs';
+
+export function ownerView(user) {
+  const S = { jobs: [], doneToday: [], workers: [], requests: [], tab: 'list', worker: localStorage.getItem('worker') || null };
+  const jobsCol = collection(db, 'jobs');
+  const err = (e) => toast(e.message);
+  const worker = () => S.workers.find((w) => w.id === S.worker) || S.workers[0] || null;
+  const wname = (id) => S.workers.find((w) => w.id === id)?.name || 'someone';
+
+  // ---------- actions ----------
+  const toToday = (job) => {
+    const w = worker();
+    if (!w) { toast('Add a worker first (People tab)'); S.tab = 'people'; return render(); }
+    return updateDoc(doc(db, 'jobs', job.id), { status: 'today', workerId: w.id, todayAt: serverTimestamp() }).catch(err);
+  };
+  const toList = (job) => updateDoc(doc(db, 'jobs', job.id), { status: 'backlog', workerId: null, todayAt: null }).catch(err);
+  async function groupToToday(jobs) {
+    const w = worker(); if (!w) return toToday(jobs[0]);
+    const b = writeBatch(db);
+    jobs.forEach((j) => b.update(doc(db, 'jobs', j.id), { status: 'today', workerId: w.id, todayAt: serverTimestamp() }));
+    await b.commit().catch(err);
+    toast(`${jobs.length} jobs sent to ${w.name}`);
+  }
+
+  // ---------- add-job form (built once so typing isn't lost on live updates) ----------
+  const text = h('textarea', { placeholder: 'What needs doing?', rows: 2 });
+  const group = h('input', { placeholder: 'Group (optional) e.g. Top field', list: 'groups' });
+  const groupsList = h('datalist', { id: 'groups' });
+  const voice = voiceButton();
+  const addForm = h('form.add', {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const t = text.value.trim(); if (!t) return text.focus();
+      const rec = voice.take();
+      const ref = await addDoc(jobsCol, {
+        text: t, group: group.value.trim() || null, status: 'backlog', workerId: null,
+        hasVoice: !!rec, createdAt: serverTimestamp(), todayAt: null, doneAt: null, doneDay: null,
+      });
+      if (rec) await saveVoice(ref.id, rec).catch(async (e2) => { await updateDoc(ref, { hasVoice: false }); toast(e2.message); });
+      text.value = ''; text.focus();
+    },
+  }, text, h('div.row', group, groupsList), h('div.row', voice.el, h('button.primary', { type: 'submit' }, 'Add job')));
+
+  // ---------- shell ----------
+  const tabs = h('nav.tabs');
+  const workerPick = h('select', { onchange: (e) => { S.worker = e.target.value; localStorage.setItem('worker', S.worker); render(); } });
+  const body = h('div.body');
+  mount(h('div.app.owner',
+    h('header', h('h1', 'Farm Jobs'), workerPick, h('button.link', { onclick: logOut }, 'Sign out')),
+    tabs, body));
+
+  function render() {
+    const w = worker();
+    workerPick.replaceChildren(...S.workers.map((x) => h('option', { value: x.id, selected: w && x.id === w.id }, x.name)));
+    workerPick.hidden = S.workers.length < 2;
+    const backlog = S.jobs.filter((j) => j.status === 'backlog');
+    const today = S.jobs.filter((j) => j.status === 'today' && w && j.workerId === w.id).sort(byTime('todayAt'));
+    const doneToday = S.doneToday.filter((j) => w && j.workerId === w.id);
+    groupsList.replaceChildren(...[...new Set(S.jobs.map((j) => j.group).filter(Boolean))].map((g) => h('option', { value: g })));
+    const tab = (id, label) => h('button' + (S.tab === id ? '.on' : ''), { onclick: () => { S.tab = id; render(); } }, label);
+    tabs.replaceChildren(
+      tab('list', `All jobs (${backlog.length})`),
+      tab('today', `${w ? w.name : 'Worker'} today (${today.length})`),
+      tab('done', 'Done'),
+      tab('people', 'People' + (S.requests.length ? ` • ${S.requests.length}` : '')));
+
+    if (S.tab === 'list') body.replaceChildren(addForm, backlogList(backlog, w));
+    if (S.tab === 'today') body.replaceChildren(todayList(today, doneToday, w));
+    if (S.tab === 'done') body.replaceChildren(historyView());
+    if (S.tab === 'people') body.replaceChildren(peopleView());
+  }
+
+  function jobCard(job, extra) {
+    const c = h('div.card', { onclick: () => editJob(job) },
+      h('div.text', job.text),
+      h('div.row.meta',
+        job.hasVoice && h('button.voice.sm', { onclick: (e) => { e.stopPropagation(); playVoice(job.id, e.currentTarget).catch(err); } }, '▶ Voice'),
+        extra));
+    return c;
+  }
+
+  function backlogList(backlog, w) {
+    if (!backlog.length) return h('div.empty', h('p', 'No jobs on the list. Add one above.'));
+    const groups = new Map();
+    backlog.sort(byTime('createdAt')).forEach((j) => { const g = j.group || NO_GROUP; groups.set(g, [...(groups.get(g) || []), j]); });
+    const keys = [...groups.keys()].sort((a, b) => (a === NO_GROUP) - (b === NO_GROUP) || a.localeCompare(b));
+    const who = w ? w.name : 'today';
+    return h('div',
+      h('p.hint', `Swipe a job → to give it to ${who} today. Tap a job to change it.`),
+      keys.map((g) => h('section.group',
+        h('div.group-head', h('h2', g), groups.get(g).length > 1 && h('button.ghost.sm', { onclick: () => groupToToday(groups.get(g)) }, `Send all ${groups.get(g).length} →`)),
+        h('div.list', groups.get(g).map((j) => swipeable(
+          jobCard(j, h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toToday(j); } }, `→ ${who}`)),
+          { right: { label: `→ ${who} today`, run: () => toToday(j) } }))))));
+  }
+
+  function todayList(today, doneToday, w) {
+    if (!w) return h('div.empty', h('p', 'No workers yet. Go to the People tab.'));
+    return h('div',
+      h('p.hint', `This is exactly what ${w.name} sees. Swipe ← to take a job back to the list.`),
+      h('h2', `Still to do (${today.length})`),
+      today.length ? h('div.list', today.map((j) => swipeable(
+        jobCard(j, [j.group && h('span.chip', j.group), h('button.ghost.sm', { onclick: (e) => { e.stopPropagation(); toList(j); } }, '← Back to list')]),
+        { left: { label: '← Back to list', run: () => toList(j) } })))
+        : h('div.empty', h('p', 'Nothing waiting.')),
+      h('h2', `Done today (${doneToday.length})`),
+      h('div.list', doneToday.sort(byTime('doneAt')).reverse().map((j) => h('div.card.done', h('div.text', j.text), h('div.small', `Done ${fmtDate(j.doneAt)}`)))));
+  }
+
+  function historyView() {
+    const box = h('div', h('p', 'Loading…'));
+    getDocs(query(jobsCol, orderBy('doneAt', 'desc'), limit(150))).then((s) => {
+      const rows = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((j) => j.status === 'done');
+      box.replaceChildren(h('p.hint', 'The last 150 finished jobs.'),
+        rows.length ? h('div.list', rows.map((j) => h('div.card.done', h('div.text', j.text), h('div.small', `${wname(j.workerId)} · ${fmtDate(j.doneAt)}`))))
+          : h('div.empty', h('p', 'Nothing finished yet.')));
+    }).catch(err);
+    return box;
+  }
+
+  function peopleView() {
+    const link = location.origin + location.pathname;
+    return h('div',
+      h('h2', 'Asking to join'),
+      S.requests.length ? h('div.list', S.requests.map((r) => h('div.card', h('div.text', r.name),
+        h('div.row',
+          h('button.primary', { onclick: async () => {
+            const name = prompt('Name to show on their jobs:', r.name.split(' ')[0]); if (name === null) return;
+            const b = writeBatch(db);
+            b.set(doc(db, 'workers', r.id), { name: name.trim() || r.name, addedAt: serverTimestamp() });
+            b.delete(doc(db, 'requests', r.id));
+            await b.commit().catch(err);
+          } }, 'Let in'),
+          h('button.ghost', { onclick: () => deleteDoc(doc(db, 'requests', r.id)).catch(err) }, 'Ignore')))))
+        : h('p.small', 'Nobody waiting.'),
+      h('h2', 'Workers'),
+      S.workers.length ? h('div.list', S.workers.map((w) => h('div.card', h('div.text', w.name),
+        h('div.row', h('button.ghost', { onclick: async () => {
+          if (!confirm(`Remove ${w.name}? They will lose access straight away. Their jobs today go back to your list.`)) return;
+          const b = writeBatch(db);
+          S.jobs.filter((j) => j.workerId === w.id && j.status === 'today').forEach((j) => b.update(doc(db, 'jobs', j.id), { status: 'backlog', workerId: null, todayAt: null }));
+          b.delete(doc(db, 'workers', w.id));
+          await b.commit().catch(err);
+        } }, 'Remove')))))
+        : h('p.small', 'No workers yet.'),
+      h('h2', 'Add a worker'),
+      h('ol.steps',
+        h('li', 'Send them this link (e.g. on WhatsApp):', h('div.row', h('code', link),
+          h('button.ghost.sm', { onclick: () => navigator.clipboard.writeText(link).then(() => toast('Link copied')) }, 'Copy'))),
+        h('li', 'They open it and press "Sign in with Google".'),
+        h('li', 'They appear above under "Asking to join". Press "Let in".'),
+        h('li', 'On their phone: Share → "Add to Home Screen" so it works like an app.')));
+  }
+
+  // ---------- edit dialog ----------
+  function editJob(job) {
+    const t = h('textarea', { rows: 3, value: job.text });
+    const g = h('input', { value: job.group || '', placeholder: 'Group (optional)', list: 'groups' });
+    const v = voiceButton(job.hasVoice ? 'Re-record voice note' : null);
+    const dlg = h('dialog.edit',
+      h('h2', 'Change job'), t, g,
+      h('div.row', v.el,
+        job.hasVoice && h('button.voice.sm', { type: 'button', onclick: (e) => playVoice(job.id, e.currentTarget).catch(err) }, '▶ Play'),
+        job.hasVoice && h('button.ghost.sm', { type: 'button', onclick: async () => {
+          await deleteVoice(job.id).catch(err); await updateDoc(doc(db, 'jobs', job.id), { hasVoice: false }); dlg.close();
+        } }, 'Delete voice')),
+      h('div.row',
+        h('button.primary', { onclick: async () => {
+          const rec = v.take();
+          await updateDoc(doc(db, 'jobs', job.id), { text: t.value.trim() || job.text, group: g.value.trim() || null });
+          if (rec) { await saveVoice(job.id, rec).then(() => updateDoc(doc(db, 'jobs', job.id), { hasVoice: true })).catch(err); }
+          dlg.close();
+        } }, 'Save'),
+        h('button.ghost', { onclick: () => dlg.close() }, 'Cancel'),
+        h('button.danger', { onclick: async () => {
+          if (!confirm('Delete this job for good?')) return;
+          if (job.hasVoice) await deleteVoice(job.id).catch(() => {});
+          await deleteDoc(doc(db, 'jobs', job.id)).catch(err); dlg.close();
+        } }, 'Delete')));
+    dlg.addEventListener('close', () => { v.cancel(); dlg.remove(); });
+    document.body.append(dlg); dlg.showModal();
+  }
+
+  // ---------- live data ----------
+  const snap = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+  let day = todayStr(), unDone = null;
+  const listenDone = () => {
+    unDone?.();
+    unDone = onSnapshot(query(jobsCol, where('doneDay', '==', day)), (s) => { S.doneToday = snap(s); render(); }, err);
+  };
+  const unsubs = [
+    onSnapshot(query(jobsCol, where('status', 'in', ['backlog', 'today'])), (s) => { S.jobs = snap(s); render(); }, err),
+    onSnapshot(collection(db, 'workers'), (s) => { S.workers = snap(s).sort((a, b) => a.name.localeCompare(b.name)); render(); }, err),
+    onSnapshot(collection(db, 'requests'), (s) => { S.requests = snap(s); render(); }, err),
+  ];
+  listenDone();
+  const tick = setInterval(() => { if (todayStr() !== day) { day = todayStr(); listenDone(); } }, 60_000);
+  cleanOldVoice();
+  render();
+  return () => { unsubs.forEach((u) => u()); unDone?.(); clearInterval(tick); };
+}
+
+const byTime = (k) => (a, b) => (a[k]?.toMillis?.() ?? Infinity) - (b[k]?.toMillis?.() ?? Infinity);
+
+// Free plan has no server functions, so the owner's app tidies up: voice notes on jobs done more than
+// VOICE_KEEP_DAYS ago are deleted to stay inside the free 1 GiB. The job text stays in the history.
+async function cleanOldVoice() {
+  try {
+    const cutoff = Date.now() - VOICE_KEEP_DAYS * 86400_000;
+    const s = await getDocs(query(collection(db, 'jobs'), where('hasVoice', '==', true)));
+    for (const d of s.docs) {
+      const j = d.data();
+      if (j.status === 'done' && j.doneAt && j.doneAt.toMillis() < cutoff) {
+        await deleteVoice(d.id); await updateDoc(d.ref, { hasVoice: false });
+      }
+    }
+  } catch (e) { console.warn('voice cleanup', e); }
+}
+
+// Record button. take() returns the finished recording (or null) and clears it.
+function voiceButton(label) {
+  let rec = null, ctl = null, result = null;
+  const btn = h('button.ghost', { type: 'button' }, label || '🎤 Add voice note');
+  const reset = () => { btn.textContent = result ? `🎤 Voice note ready (${result.seconds}s) — tap to redo` : (label || '🎤 Add voice note'); btn.classList.remove('rec'); };
+  btn.onclick = async () => {
+    if (ctl) { ctl.stop(); return; }
+    try {
+      ctl = recorder((s) => { btn.textContent = `⏹ Stop recording (${s}s)`; });
+      btn.classList.add('rec'); btn.textContent = '⏹ Stop recording (0s)';
+      rec = ctl.start();
+      result = await rec; ctl = null; reset();
+    } catch (e) { ctl = null; reset(); toast(e.name === 'NotAllowedError' ? 'Allow the microphone to record voice notes' : e.message); }
+  };
+  return {
+    el: btn,
+    take() { const r = result; result = null; reset(); return r; },
+    cancel() { if (ctl) ctl.stop(); result = null; },
+  };
+}

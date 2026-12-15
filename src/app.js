@@ -1,0 +1,62 @@
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { db, configured, signIn, logOut, onUser, emulator } from './fb.js';
+import { h, mount, toast } from './ui.js';
+import { ownerView } from './owner.js';
+import { workerView } from './worker.js';
+
+let cleanup = [];
+const reset = () => { cleanup.forEach((f) => f()); cleanup = []; };
+window.addEventListener('error', (e) => toast(e.message));
+window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
+
+function screen(title, ...body) {
+  return h('main.center', h('div.logo', '🚜'), h('h1', title), ...body);
+}
+
+if (!configured) {
+  mount(screen('Farm Jobs is nearly ready', h('p', 'The Firebase web settings have not been added yet (src/config.js).')));
+} else {
+  onUser(async (user) => {
+    reset();
+    if (!user) {
+      mount(screen('Farm Jobs',
+        h('p', 'Sign in with your Google account to see your jobs.'),
+        h('button.big', { onclick: () => signIn().catch((e) => toast(e.code === 'auth/popup-blocked' ? 'Please allow pop-ups and try again' : e.message)) }, 'Sign in with Google'),
+        emulator && h('p.small', 'TEST MODE (emulator)')));
+      return;
+    }
+    mount(screen('Loading…'));
+    const settings = await getDoc(doc(db, 'settings/app'));
+    if (!settings.exists()) return claimScreen(user);
+    if (settings.data().ownerUid === user.uid) { cleanup.push(ownerView(user)); return; }
+    // Not the owner: worker, or waiting to be let in. Live, so approval/removal applies instantly.
+    let shown = null;
+    cleanup.push(onSnapshot(doc(db, 'workers', user.uid), async (w) => {
+      if (w.exists()) {
+        if (shown !== 'worker') { shown = 'worker'; cleanup.push(workerView(user, w.data())); }
+      } else {
+        if (shown === 'worker') { location.reload(); return; }
+        shown = 'wait';
+        await setDoc(doc(db, 'requests', user.uid), { name: (user.displayName || 'New person').slice(0, 100), at: serverTimestamp() });
+        mount(screen(`Hi ${user.displayName?.split(' ')[0] || 'there'}`,
+          h('p', 'You need to be let in by the boss.'),
+          h('p', 'Tell them you have signed in. This page will change by itself once they say yes.'),
+          h('button.link', { onclick: logOut }, 'Sign out')));
+      }
+    }, (e) => toast(e.message)));
+  });
+}
+
+function claimScreen(user) {
+  mount(screen('Set up Farm Jobs',
+    h('p', 'Nobody runs this app yet. If you are the boss, press the button. You will be the only person who can add jobs and let workers in.'),
+    h('p.warn', 'Workers: do NOT press this. Ask the boss to set it up first.'),
+    h('button.big', {
+      onclick: async () => {
+        if (!confirm(`Make ${user.displayName || 'this account'} the boss of Farm Jobs? This cannot be undone from the app.`)) return;
+        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, claimedAt: serverTimestamp() });
+        location.reload();
+      },
+    }, "I'm the boss — set it up"),
+    h('button.link', { onclick: logOut }, 'Sign out')));
+}

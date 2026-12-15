@@ -1,0 +1,60 @@
+rules_version = '2';
+// Farm Jobs security rules. Paste into Firebase console > Firestore > Rules, then Publish.
+// Key guarantee: a worker can only ever read jobs assigned to him that are on "today" or "done".
+// The backlog (status 'backlog') is readable by the owner only.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function claimed() { return exists(/databases/$(db)/documents/settings/app); }
+    function isOwner() {
+      return signedIn() && claimed()
+        && get(/databases/$(db)/documents/settings/app).data.ownerUid == request.auth.uid;
+    }
+    function isWorker() {
+      return signedIn() && exists(/databases/$(db)/documents/workers/$(request.auth.uid));
+    }
+    function workerSees(job) {
+      return isWorker() && job.workerId == request.auth.uid && job.status in ['today', 'done'];
+    }
+
+    // First person to sign in and press "claim" becomes the owner. Cannot be changed from the app.
+    match /settings/app {
+      allow read: if signedIn();
+      allow create: if signedIn() && !claimed()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'claimedAt'])
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Anyone signed in can ask to join; only the owner can let them in (by creating /workers/{uid}).
+    match /requests/{uid} {
+      allow read, delete: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100;
+    }
+
+    match /workers/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if isOwner();
+    }
+
+    match /jobs/{id} {
+      allow read: if isOwner() || workerSees(resource.data);
+      allow create, delete: if isOwner();
+      // A worker may only tick a job done / undo it. Nothing else.
+      allow update: if isOwner() || (
+        workerSees(resource.data)
+        && request.resource.data.status in ['today', 'done']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneDay']));
+    }
+
+    // Voice notes, one doc per job (same id). Kept apart so job lists stay small and fast.
+    match /voice/{id} {
+      allow read: if isOwner()
+        || (exists(/databases/$(db)/documents/jobs/$(id))
+            && workerSees(get(/databases/$(db)/documents/jobs/$(id)).data));
+      allow write: if isOwner();
+    }
+  }
+}
