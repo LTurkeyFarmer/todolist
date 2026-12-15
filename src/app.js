@@ -5,7 +5,7 @@ import { ownerView } from './owner.js';
 import { workerView } from './worker.js';
 
 let cleanup = [];
-const reset = () => { cleanup.forEach((f) => f()); cleanup = []; };
+const reset = () => { cleanup.forEach((f) => f()); cleanup = []; document.body.classList.remove('test-mode'); };
 window.addEventListener('error', (e) => toast(e.message));
 window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
 
@@ -28,6 +28,11 @@ if (!configured) {
     mount(screen('Loading…'));
     const settings = await getDoc(doc(db, 'settings/app'));
     if (!settings.exists()) return claimScreen(user);
+    // TEST MODE banner on every screen while the boss is still trying it out. Live, so it vanishes when switched off.
+    cleanup.push(onSnapshot(doc(db, 'settings/app'), (s2) => {
+      document.body.classList.toggle('test-mode', s2.exists() && s2.data().testMode !== false);
+      if (!s2.exists()) location.reload(); // boss role given up -> back to the claim screen
+    }, () => {}));
     if (settings.data().ownerUid === user.uid) { cleanup.push(ownerView(user)); return; }
     // Not the owner: worker, or waiting to be let in. Live, so approval/removal applies instantly.
     let shown = null;
@@ -50,11 +55,12 @@ if (!configured) {
 function claimScreen(user) {
   mount(screen('Set up Farm Jobs',
     h('p', 'Nobody runs this app yet. If you are the boss, press the button. You will be the only person who can add jobs and let workers in.'),
+    h('p.small', 'It starts in TEST MODE: try everything out, then press "Finish testing" (People tab) to wipe the test data.'),
     h('p.warn', 'Workers: do NOT press this. Ask the boss to set it up first.'),
     h('button.big', {
       onclick: async () => {
         if (!confirm(`Make ${user.displayName || 'this account'} the boss of Farm Jobs? This cannot be undone from the app.`)) return;
-        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, claimedAt: serverTimestamp() });
+        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, claimedAt: serverTimestamp(), testMode: true });
         location.reload();
       },
     }, "I'm the boss — set it up"),

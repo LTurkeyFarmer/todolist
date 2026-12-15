@@ -28,6 +28,8 @@ list so Neil isn't overloaded. Neil should only see the jobs allocated for today
 - **Recall**: owner swipes ← / "Back to list" on a sent job. If it's started, the owner must confirm; Neil gets
   a "boss took back" message.
 - Unfinished sent jobs stay on Neil's list the next day; finished ones drop off overnight.
+- **Test mode**: starts on (banner on every screen). Boss → People → Finish testing wipes all test data; the switch
+  then disappears for good. Optional tick-box gives up the boss role so the farm account can claim it.
 - Multiple workers supported (owner picks the worker at the top when there's more than one).
 
 ## Decisions made (Dec 2026)

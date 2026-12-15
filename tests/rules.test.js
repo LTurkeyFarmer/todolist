@@ -87,3 +87,20 @@ test('owner can be claimed only once', async () => {
   await assertSucceeds(setDoc(doc(as('first'), 'settings/app'), { ownerUid: 'first', claimedAt: 1 }));
   await assertFails(setDoc(doc(as('second'), 'settings/app'), { ownerUid: 'second', claimedAt: 1 }));
 });
+
+test('test mode: boss can switch it off once, never back on; can only give up boss while testing', async () => {
+  const db = as('boss');
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'jobs/b1')));
+  await assertFails(deleteDoc(doc(as('neil'), 'settings/app')));
+  await assertFails(updateDoc(doc(as('neil'), 'settings/app'), { testMode: false }));
+  await assertSucceeds(updateDoc(doc(db, 'settings/app'), { testMode: false }));
+  await assertFails(updateDoc(doc(db, 'settings/app'), { testMode: true }));
+  await assertFails(updateDoc(doc(db, 'settings/app'), { ownerUid: 'neil' }));
+  await assertFails(deleteDoc(doc(db, 'settings/app')));
+});
+
+test('test mode: boss can give up the role while testing, then someone else can claim', async () => {
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'settings/app')));
+  await assertFails(setDoc(doc(as('farm'), 'settings/app'), { ownerUid: 'farm', testMode: false }));
+  await assertSucceeds(setDoc(doc(as('farm'), 'settings/app'), { ownerUid: 'farm', claimedAt: 1, testMode: true }));
+});

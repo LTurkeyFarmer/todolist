@@ -17,13 +17,19 @@ service cloud.firestore {
       return isWorker() && job.workerId == request.auth.uid && job.status in ['today', 'done'];
     }
 
-    // First person to sign in and press "claim" becomes the owner. Cannot be changed from the app.
+    // First person to sign in and press "claim" becomes the owner (starts in test mode).
     match /settings/app {
       allow read: if signedIn();
       allow create: if signedIn() && !claimed()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'claimedAt'])
-        && request.resource.data.ownerUid == request.auth.uid;
-      allow update, delete: if false;
+        && request.resource.data.keys().hasOnly(['ownerUid', 'claimedAt', 'testMode'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.get('testMode', true) == true;
+      // Test mode can only ever be switched OFF (one-way), and nothing else can change.
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['testMode'])
+        && request.resource.data.testMode == false;
+      // While still in test mode, the boss may give up the role (wipe + hand over). Never after.
+      allow delete: if isOwner() && resource.data.get('testMode', true) != false;
     }
 
     // Anyone signed in can ask to join; only the owner can let them in (by creating /workers/{uid}).

@@ -11,7 +11,7 @@ import { VOICE_KEEP_DAYS } from './config.js';
 const NO_GROUP = 'Other jobs';
 
 export function ownerView(user) {
-  const S = { jobs: [], doneToday: [], workers: [], requests: [], tab: 'list', worker: localStorage.getItem('worker') || null };
+  const S = { settings: null, jobs: [], doneToday: [], workers: [], requests: [], tab: 'list', worker: localStorage.getItem('worker') || null };
   const jobsCol = collection(db, 'jobs');
   const err = (e) => toast(e.message);
   const worker = () => S.workers.find((w) => w.id === S.worker) || S.workers[0] || null;
@@ -191,6 +191,7 @@ export function ownerView(user) {
           await b.commit().catch(err);
         } }, 'Remove')))))
         : h('p.small', 'No workers yet.'),
+      S.settings && S.settings.testMode !== false && testModeBox(),
       h('h2', 'Add a worker'),
       h('ol.steps',
         h('li', 'Send them this link (e.g. on WhatsApp):', h('div.row', h('code', link),
@@ -198,6 +199,31 @@ export function ownerView(user) {
         h('li', 'They open it and press "Sign in with Google".'),
         h('li', 'They appear above under "Asking to join". Press "Let in".'),
         h('li', 'On their phone: Share → "Add to Home Screen" so it works like an app.')));
+  }
+
+  // ---------- test mode (one-way switch) ----------
+  function testModeBox() {
+    const giveUp = h('input', { type: 'checkbox' });
+    return h('section.test-box',
+      h('h2', '🧪 Test mode is ON'),
+      h('p', 'When you have finished trying the app out, press the button. It permanently deletes all jobs, voice notes, workers and join requests, and this switch disappears for good.'),
+      h('label.check', giveUp, ' Also give up the boss role (if you tested with an account that should not stay boss). The next person to sign in and press "I\'m the boss" takes over.'),
+      h('button.danger', { onclick: () => finishTesting(giveUp.checked) }, 'Finish testing — delete test data'));
+  }
+  async function finishTesting(giveUp) {
+    const typed = prompt('This deletes ALL jobs, voice notes, workers and join requests and cannot be undone.\n\nType DELETE to confirm.');
+    if ((typed || '').trim().toUpperCase() !== 'DELETE') return toast('Cancelled — nothing deleted');
+    try {
+      for (const name of ['voice', 'jobs', 'workers', 'requests']) {
+        const docs = (await getDocs(collection(db, name))).docs;
+        for (let i = 0; i < docs.length; i += 400) {
+          const b = writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit();
+        }
+      }
+      localStorage.removeItem('worker');
+      if (giveUp) { await deleteDoc(doc(db, 'settings/app')); toast('Done. The boss role is free to claim.'); setTimeout(() => location.reload(), 1500); }
+      else { await updateDoc(doc(db, 'settings/app'), { testMode: false }); toast('Test data deleted. The app is now live.'); }
+    } catch (e) { err(e); }
   }
 
   // ---------- edit dialog ----------
@@ -240,6 +266,7 @@ export function ownerView(user) {
     onSnapshot(query(jobsCol, where('status', 'in', ['backlog', 'planned', 'today'])), (s) => { S.jobs = snap(s); render(); }, err),
     onSnapshot(collection(db, 'workers'), (s) => { S.workers = snap(s).sort((a, b) => a.name.localeCompare(b.name)); render(); }, err),
     onSnapshot(collection(db, 'requests'), (s) => { S.requests = snap(s); render(); }, err),
+    onSnapshot(doc(db, 'settings/app'), (s) => { S.settings = s.data() || null; render(); }, () => {}),
   ];
   listenDone();
   const tick = setInterval(() => { if (todayStr() !== day) { day = todayStr(); listenDone(); } }, 60_000);

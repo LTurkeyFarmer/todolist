@@ -18,7 +18,7 @@ async function swipe(page, loc, dir) {
   const mk = async () => {
     const c = await browser.newContext({ ...devices['Pixel 7'], hasTouch: false, permissions: ['microphone'] });
     const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message));
-    p.on('dialog', (d) => { p.lastDialog = d.message(); return p.dismissNext ? (p.dismissNext = false, d.dismiss()) : d.type() === 'prompt' ? d.accept('Neil') : d.accept(); });
+    p.on('dialog', (d) => { p.lastDialog = d.message(); return p.dismissNext ? (p.dismissNext = false, d.dismiss()) : d.type() === 'prompt' ? d.accept(d.message().includes('Type DELETE') ? 'DELETE' : 'Neil') : d.accept(); });
     await p.goto(URL); await p.waitForFunction(() => window.__emuSignIn); return p;
   };
   const boss = await mk();
@@ -100,6 +100,16 @@ async function swipe(page, loc, dir) {
   await neil.waitForSelector('.card:has-text("Secret")', { state: 'detached' }); ok(true, 'Confirmed recall takes it off Neil\'s phone');
   await boss.getByRole('button', { name: 'Done', exact: true }).click();
   await boss.waitForSelector('text=Neil ·'); ok(true, 'History shows finished jobs');
+
+  // One-way test mode
+  ok(await boss.evaluate(() => document.body.classList.contains('test-mode')) && await neil.evaluate(() => document.body.classList.contains('test-mode')), 'TEST MODE banner on both phones');
+  await boss.getByRole('button', { name: /People/ }).click();
+  await boss.getByRole('button', { name: /Finish testing/ }).click();
+  await boss.waitForSelector('text=All jobs (0)');
+  await boss.waitForFunction(() => !document.body.classList.contains('test-mode'));
+  ok(await boss.locator('text=Finish testing').count() === 0, 'Finish testing wipes jobs and the switch disappears');
+  await neil.waitForSelector('text=let in by the boss'); ok(true, 'Test worker is logged out of the job list');
+  await neil.waitForFunction(() => !document.body.classList.contains('test-mode')); ok(true, 'Banner gone for everyone');
   ok(!(await neil.textContent('body')).includes('false'), 'No stray text on Neil\'s screen');
   ok(errs.length === 0, 'No page errors ' + JSON.stringify(errs));
   await browser.close();

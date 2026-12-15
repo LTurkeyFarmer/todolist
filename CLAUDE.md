@@ -17,6 +17,8 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Hosted on **GitHub Pages**: https://lturkeyfarmer.github.io/todolist/ (deployed by `.github/workflows/deploy.yml`).
 - **Firebase project `farm-jobs-5e468` (number 109183196037), free Spark plan** — Google sign-in (Firebase Auth) + Firestore only.
 - Roles: `settings/app.ownerUid` (first person to press "I'm the boss" — one-time claim);
+  `settings/app.testMode` — starts true; boss's "Finish testing" (People tab) wipes jobs/voice/workers/requests and
+  sets it false for ever (rules enforce one-way). Optional "give up boss role" deletes `settings/app` (test mode only).
   workers = `workers/{uid}` (owner lets them in from `requests/{uid}`).
 - Job statuses: `backlog` → `planned` → `today` → `done`; fields `workerId`, `group`, `pos` (order),
   `startedAt`, `doneAt`, `doneDay` (YYYY-MM-DD, drives "done today"), `hasVoice`.
@@ -29,8 +31,8 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - `npm ci`
 - `npm run build` → `dist/`
 - `npm run test:rules` — security rules against the Firestore emulator (needs Java).
-- `npm run test:e2e` — full two-phone flow in Playwright against Auth+Firestore emulators
-  (optional arg: screenshot dir). Local manual testing: `npm run emulators`, serve `dist/`, open
+- `npm run test:e2e` — full two-phone flow in Playwright against Auth+Firestore emulators. For screenshots,
+  run emulators yourself and `node tests/serve-and-e2e.mjs <dir>` (npm args get passed to firebase, not the test). Local manual testing: `npm run emulators`, serve `dist/`, open
   `http://localhost:PORT/?emu`; `window.__emuSignIn(uid, name)` signs in a fake user (emulator only).
 - Deploy: push/merge to `main` → GitHub Action runs rule tests, builds, publishes to Pages.
 - Rules are NOT deployed by CI (no secrets wanted): after changing `firestore.rules`, the owner pastes it
@@ -52,9 +54,14 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Groups = one card for Neil, ticked item by item (owner's choice). Reorder with ↑/↓ buttons, not drag
   (simpler and reliable on phones).
 - Start → Done on each job so the owner knows what's in progress before recalling (owner's request).
+- One-way test mode instead of an admin role (owner's choice, Dec 2026): lets the owner trial the app then wipe it
+  without the Firebase console, and can never wipe real data later. Admin role ("oversee boss + worker remotely")
+  was discussed and parked — owner didn't pick its scope (watch / watch+fix / full) or who the admins are.
 - Manifest `display: browser` (not standalone): Google sign-in popups are unreliable in iOS standalone mode.
 
 ## Open items
+- **Rules changed (test mode) — owner must re-paste `firestore.rules` and Publish** before using Finish testing.
+- Admin role parked (see Decisions).
 - Real-device check on iPhone + Android once live (sign-in popup, mic recording, voice playback).
 - Voice notes recorded on Android (webm/opus) need iOS 17.4+ to play on an iPhone — confirm Neil's phone.
 - Owner-claim race: until the owner presses "I'm the boss", anyone who finds the URL could claim it.

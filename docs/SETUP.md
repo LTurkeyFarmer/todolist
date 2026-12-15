@@ -26,11 +26,11 @@ People tab → send him the link → he signs in with Google → he appears unde
 On his phone: Share → **Add to Home Screen**.
 
 ## Testing first, then resetting
-The app cares about **Google accounts, not phones**. Easiest: test with the farm Google account as the boss
-(the one that will stay boss) and any other Google account as a pretend worker. Afterwards:
-1. App → People → **Remove** the pretend worker.
-2. https://console.firebase.google.com/project/farm-jobs-5e468/firestore/data → for each collection: click it →
-   ⋮ → **Delete collection**. Always: `jobs`, `voice`. Only if a *test* account claimed boss: also `settings`,
-   `workers`, `requests` — then sign in with the farm account and press "I'm the boss" straight away.
-3. Optional: delete test accounts at https://console.firebase.google.com/project/farm-jobs-5e468/authentication/users
-The boss can't be changed from inside the app (deliberate — a worker can never make himself boss).
+The app starts in **TEST MODE** (striped banner on every screen). Try everything with any Google accounts and phones.
+When done: app → **People** tab → **Finish testing** → type DELETE. That deletes every job, voice note, worker and
+join request, and the switch disappears for good (it can never wipe real data later).
+Tick **"Also give up the boss role"** if you tested as a boss account that shouldn't stay boss — then sign in with
+the farm account and press "I'm the boss" straight away.
+
+Manual fallback (Firebase console): https://console.firebase.google.com/project/farm-jobs-5e468/firestore/data →
+delete collections `jobs`, `voice`, `workers`, `requests` (and `settings` to free the boss role).

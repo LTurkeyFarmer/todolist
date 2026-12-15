@@ -70,3 +70,8 @@ button.send { display:block; margin:1em auto 0; background:var(--green2); }
 button:disabled { opacity:.35; }
 button.start-btn { margin-left:auto; padding:.6em 1.4em; background:var(--amber); }
 .chip.started { background:#fbe7c4; color:#7a4e0f; margin-left:.4em; }
+body.test-mode::before { content:'TEST MODE'; display:block; text-align:center; background:repeating-linear-gradient(45deg,#c98b2b,#c98b2b 12px,#b07a24 12px,#b07a24 24px); color:#fff; font-weight:800; letter-spacing:.15em; padding:.3em; position:sticky; top:0; z-index:50; }
+body.test-mode .tabs { top:1.9em; }
+.test-box { background:#fff6e6; border:2px dashed var(--amber); border-radius:16px; padding:0 1em 1em; margin-top:1.4em; }
+label.check { display:flex; gap:.6em; align-items:flex-start; margin:.6em 0 1em; }
+label.check input { width:auto; margin-top:.3em; transform:scale(1.4); }
