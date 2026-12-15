@@ -7,12 +7,12 @@
 | Registry | `LTurkeyFarmer/farm-app-registry` → `APPS.md` |
 | Status | Planning — no code, nothing deployed |
 | Live address | None yet |
-| Hosting | Proposed: Firebase (Google Cloud). Project name/ID/number: not yet created |
+| Hosting | Firebase **free Spark plan** (no card, cannot be billed). Project name/ID/number: not yet created |
 | Sign-in | Google sign-in for owner and worker (decided Dec 2026). Provider/project not yet set up |
 | Sign-in client ID stored in | N/A yet |
 | Scopes | N/A yet |
 | Expiring items | None yet |
-| Data | None yet. Proposed: Firestore (jobs), Cloud Storage for Firebase (voice notes) |
+| Data | None yet. Planned: Firestore only — jobs AND voice notes (voice notes stored inside Firestore, no Cloud Storage) |
 
 ## The problem it solves
 The owner writes jobs for a farm worker (Neil) in a notes app, copies them into WhatsApp, then has to trim the
@@ -33,5 +33,12 @@ list so Neil isn't overloaded. Neil should only see the jobs allocated for today
 - No notifications to the worker; he checks the app.
 - Done jobs leave the worker's list overnight but are kept in a history the owner can see.
 
+- Must cost nothing: Firebase Spark (free) plan, no billing account. Spark has hard limits — exceeding them
+  stops the app for the day rather than charging.
+- Cloud Storage needs the paid Blaze plan, so voice notes are stored inside Firestore documents instead:
+  compressed audio, max ~2 minutes (well under Firestore's 1 MiB per-document limit), deleted automatically
+  some days after the job is done to stay inside the 1 GiB free allowance.
+
 ## Open decisions (awaiting owner)
-1. Confirm hosting: Firebase (recommended) — owner asked how it differs from Google Drive; explained.
+1. Owner to create the Firebase project `farm-jobs` (Spark plan) under the farm's Google account and send the project ID.
+2. How long to keep voice notes after a job is done (proposed 30 days; job text history kept forever).
