@@ -63,7 +63,7 @@ Voice notes: owner records on a job; Neil taps 🔊 Listen.
 - Manifest `display: browser` (not standalone): Google sign-in popups are unreliable in iOS standalone mode.
 
 ## Open items
-- **Waiting on owner: OAuth Client ID** (+ authorised origin added) → put in `GOOGLE_CLIENT_ID`. Then re-test iPhone sign-in.
+- Google sign-in button live (Client ID set Dec 2026) — re-test sign-in on iPhone + Android.
 - **Rules changed (test mode) — owner must re-paste `firestore.rules` and Publish** before using Finish testing.
 - Admin role parked (see Decisions).
 - Real-device check on iPhone + Android once live (sign-in popup, mic recording, voice playback).

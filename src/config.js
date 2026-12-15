@@ -12,7 +12,7 @@ export const firebaseConfig = {
 // in Google Cloud project farm-jobs-5e468 > APIs & Services > Credentials. Its Authorised JavaScript origins must
 // include https://lturkeyfarmer.github.io . Public identifier, not a secret. Empty = fall back to Firebase popup
 // (which fails on iPhone Safari because the app and firebaseapp.com are different sites).
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '109183196037-s8qc5a0oh6j1fap9qqgqfjil2e4c9dpq.apps.googleusercontent.com';
 // How long voice notes are kept after a job is done (written job text is kept forever).
 export const VOICE_KEEP_DAYS = 30;
 export const VOICE_MAX_SECONDS = 120;
